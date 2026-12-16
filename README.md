@@ -1,7 +1,7 @@
 # mise
 
 A command-line tool for keeping homemade beef stock, chicken stock and
-demi-glace on hand. It tracks how much of each you have against a minimum,
+demi-glace on hand, including the espagnole made on the way to demi-glace. It tracks how much of each you have against a minimum,
 counts the onions, carrots and celery your batches use, and tells you which
 batch to make next and whether you have the vegetables for it.
 
@@ -23,13 +23,15 @@ Use your own numbers. These are examples.
 **1. Tell it what a batch makes and uses.**
 
 ```
-mise batch set beef    --yield 16 --input onion=2 --input carrot=2 --input celery=2
-mise batch set chicken --yield 16 --input onion=2 --input carrot=2 --input celery=2
-mise batch set demi    --yield 32 --input beef=8 --input onion=1 --input carrot=1 --input celery=1
+mise batch set beef      --yield 16 --input onion=2 --input carrot=2 --input celery=2
+mise batch set chicken   --yield 16 --input onion=2 --input carrot=2 --input celery=2
+mise batch set espagnole --yield 12 --input beef=8 --input onion=1 --input carrot=1 --input celery=1
+mise batch set demi      --yield 32 --input espagnole=8 --input beef=8
 ```
 
-- Stock is counted in cups, demi-glace in tablespoons, and vegetables as a count.
-- The demi batch covers the espagnole step, so it uses up beef stock and vegetables.
+- Stock and espagnole are counted in cups, demi-glace in tablespoons, and vegetables as a count.
+- The chain is beef stock → espagnole → demi-glace, each made on its own day. Each batch lists only what that day's cooking uses: espagnole uses beef stock and vegetables, demi-glace uses espagnole and beef stock.
+- Chicken stock is separate. It only shares the vegetables.
 - To check a batch, run `mise batch show beef`.
 
 **2. Set your minimums.**
@@ -39,6 +41,9 @@ mise min beef 8
 mise min chicken 8
 mise min demi 4
 ```
+
+Espagnole doesn't need a minimum. It's suggested whenever demi-glace needs
+it. You can still set one with `mise min espagnole N`.
 
 **3. Add your recipes.**
 
@@ -57,9 +62,9 @@ mise recipe add risotto --stock chicken
 mise set beef 6
 mise set chicken 14
 mise set demi 3
-mise set onion 3
-mise set carrot 4
-mise set celery 4
+mise set onion 6
+mise set carrot 6
+mise set celery 6
 ```
 
 ## Day to day
@@ -67,7 +72,7 @@ mise set celery 4
 | When you… | Run |
 |---|---|
 | want to know what to make | `mise status` |
-| finish a batch | `mise made beef` |
+| finish a batch | `mise made beef` (or `espagnole`, `demi`, `chicken`) |
 | get more or less than usual | `mise made beef --yield 12` |
 | cook a recipe | `mise cooked risotto` |
 | buy vegetables | `mise add onion 3` |
@@ -85,33 +90,49 @@ went in.
 ```
 PRODUCT         ON HAND   MIN
 beef stock      6 cups    8      ▼ below minimum
-chicken stock   14 cups   8
+espagnole       0 cups    —
 demi-glace      3 tbsp    4      ▼ below minimum
+chicken stock   14 cups   8
 
 VEGETABLES      ON HAND
-onion           3
-carrot          4
-celery          4
+onion           6
+carrot          6
+celery          6
+
+(— = no minimum set; set one with: mise min <product> <amount>)
 
 MAKE NEXT
-1. Beef stock — ready to make (uses 2 onions, 2 carrots, 2 celery)
-2. Demi-glace — ready after step 1 (uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery)
+1. Beef stock ×2 — ready to make (uses 4 onions, 4 carrots, 4 celery)
+2. Espagnole — ready after step 1 (uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery)
+3. Demi-glace — ready after steps 1 and 2 (uses 8 cups espagnole, 8 cups beef stock)
 ```
 
-- **The list is in order.** Beef stock comes before demi-glace, and each step counts the vegetables the earlier steps use. If both batches say "ready," you have enough for both.
+- **The list is in order.** Beef stock comes before espagnole, which comes before demi-glace. Each step counts what the earlier steps make and use, so if every step says "ready," you have enough for all of them. "Ready after steps 1 and 2" means the steps it depends on.
 - **"short: need 1 more carrot"** means it's time to shop.
-- **"make beef stock first"** means demi-glace is waiting on beef stock. Anything after "Also short:" is what you'd also need to buy.
+- **"make beef stock first"** (or "make espagnole first") means that step is waiting on an earlier product. Anything after "Also short:" is what you'd also need to buy.
 - **"ready, but leaves beef stock at 2 cups, below the minimum of 8"** means you can make it now, but you'll be low on beef stock afterward.
-- **"×2"** means it takes two batches to cover your minimum plus what the demi-glace needs.
+- **"×2"** means it takes two batches to cover your minimum plus what later steps need. Above, beef stock covers its own minimum, the espagnole and the demi-glace.
 - **"batch recipe not set"** means you need to run `mise batch set` for that product.
 
 ## Good to know
 
-- **Names:** `beef`, `chicken` and `demi` all work, as do longer forms like `beef stock` and `demi-glace`. Vegetables accept `onions` and `carrots` too.
+- **Names:** `beef`, `chicken`, `espagnole` and `demi` all work, as do longer forms like `beef stock`, `espagnole sauce` and `demi-glace`. Vegetables accept `onions` and `carrots` too.
 - **Fractions** work: `mise add onion 0.5`.
 - **Going below zero** is allowed, because the real world wins. You'll get a warning to fix the count with `mise set`.
 - **Undo** steps back through amount changes (`made`, `cooked`, `set`, `add`) one at a time. It doesn't undo settings like minimums, batches or recipes, but those commands print what they changed, so just run them again.
 - **Vegetable minimums:** `mise min onion 4` works too. Onions get flagged when low, but they never appear in "make next".
+
+## Upgrading from before espagnole was tracked
+
+Opening an existing database adds espagnole automatically (starting at 0)
+and keeps everything else. Your old demi-glace batch still lists the
+espagnole's ingredients, so set it again with the new, shorter list, and
+add an espagnole batch:
+
+```
+mise batch set espagnole --yield 12 --input beef=8 --input onion=1 --input carrot=1 --input celery=1
+mise batch set demi --yield 32 --input espagnole=8 --input beef=8
+```
 
 ## Development
 

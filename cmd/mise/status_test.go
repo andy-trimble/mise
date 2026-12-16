@@ -97,4 +97,40 @@ func TestStatusLines(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
 		}
 	}
+
+	items = append(items, inventory.Item{Name: "espagnole", Kind: inventory.KindProduct, Unit: "cups"})
+	steps := []inventory.Step{
+		{Product: "beef-stock", Batches: 1, State: inventory.StepReady, Uses: mp(2)},
+		{Product: "espagnole", Batches: 1, State: inventory.StepReady, Uses: []inventory.Qty{{Item: "beef-stock", Amount: 8}}, After: []string{"beef-stock"}},
+		{Product: "demi", Batches: 1, State: inventory.StepReady, After: []string{"espagnole", "beef-stock"},
+			Uses: []inventory.Qty{{Item: "espagnole", Amount: 8}, {Item: "beef-stock", Amount: 8}}},
+	}
+	want := "Demi-glace — ready after steps 1 and 2 (uses 8 cups espagnole, 8 cups beef stock)"
+	if got := stepLine(steps, 2, items); got != want {
+		t.Errorf("after two steps:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestCLI_StatusEspagnoleChain(t *testing.T) {
+	c := newCLI(t)
+	c.ok("batch", "set", "beef", "--yield", "16", "--input", "onion=2", "--input", "carrot=2", "--input", "celery=2")
+	c.ok("batch", "set", "espagnole", "--yield", "12", "--input", "beef=8", "--input", "onion=1", "--input", "carrot=1", "--input", "celery=1")
+	c.ok("batch", "set", "demi", "--yield", "32", "--input", "espagnole=8", "--input", "beef=8")
+	for _, kv := range [][2]string{{"beef", "6"}, {"demi", "3"}, {"chicken", "8"}, {"onion", "9"}, {"carrot", "9"}, {"celery", "9"}} {
+		c.ok("set", kv[0], kv[1])
+	}
+	c.ok("min", "beef", "8")
+	c.ok("min", "demi", "4")
+	c.ok("min", "chicken", "8")
+	out := c.ok("status")
+	for _, want := range []string{
+		"beef stock      6 cups    8      ▼ below minimum\nespagnole       0 cups    —\ndemi-glace",
+		"1. Beef stock ×2 — ready to make",
+		"2. Espagnole — ready after step 1",
+		"3. Demi-glace — ready after steps 1 and 2",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
 }

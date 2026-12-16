@@ -96,6 +96,10 @@ func Plan(items []Item, defs map[string]BatchDef) []Step {
 			demand[in.Item] += float64(k[q]) * in.Amount
 			d, ok := defs[in.Item]
 			if !ok {
+				// Needed but no batch recipe: give it a step telling the user to set one.
+				if min[in.Item]+demand[in.Item] > onHand[in.Item]+eps {
+					noDef[in.Item] = true
+				}
 				continue
 			}
 			if need := ceilBatches(min[in.Item]+demand[in.Item]-onHand[in.Item], d.Yield); need > k[in.Item] {

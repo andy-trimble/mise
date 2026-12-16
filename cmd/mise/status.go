@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -76,6 +77,19 @@ func itemRow(b *strings.Builder, it inventory.Item, showMin bool) {
 	row(b, inventory.DisplayName(it.Name), inventory.FormatAmount(it.OnHand, it.Unit), min, flag)
 }
 
+// stepNumbers renders "step 1", "steps 1 and 2" or "steps 1, 2 and 3".
+func stepNumbers(nums []int) string {
+	sort.Ints(nums)
+	strs := make([]string, len(nums))
+	for i, n := range nums {
+		strs[i] = fmt.Sprint(n)
+	}
+	if len(strs) == 1 {
+		return "step " + strs[0]
+	}
+	return "steps " + strings.Join(strs[:len(strs)-1], ", ") + " and " + strs[len(strs)-1]
+}
+
 func capitalize(s string) string {
 	r, n := utf8.DecodeRuneInString(s)
 	return string(unicode.ToUpper(r)) + s[n:]
@@ -107,15 +121,15 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 	case inventory.StepReady:
 		ready := "ready to make"
 		if len(s.After) > 0 {
-			var nums []string
+			var nums []int
 			for _, a := range s.After {
 				for j := 0; j < i; j++ {
 					if steps[j].Product == a {
-						nums = append(nums, fmt.Sprint(j+1))
+						nums = append(nums, j+1)
 					}
 				}
 			}
-			ready = "ready after step " + strings.Join(nums, " and ")
+			ready = "ready after " + stepNumbers(nums)
 		}
 		return fmt.Sprintf("%s — %s (uses %s)", head, ready, qtyList(s.Uses, units))
 	case inventory.StepReadyBelowMin:
