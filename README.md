@@ -73,6 +73,7 @@ mise set celery 6
 | When you… | Run |
 |---|---|
 | want to know what to make | `mise status` |
+| are going to the store | `mise shopping` |
 | finish a batch | `mise made beef` (or `espagnole`, `demi`, `chicken`) |
 | get more or less than usual | `mise made beef --yield 12` |
 | cook a recipe | `mise cooked risotto` |
@@ -107,12 +108,27 @@ MAKE NEXT
 ```
 
 - **The list is in order.** Beef stock comes before espagnole, which comes before demi-glace. Each step counts what the earlier steps make and use, so if every step says "ready," you have enough for all of them. "Ready after steps 1 and 2" means the steps it depends on.
-- **"short: need 1 more carrot"** means it's time to shop.
+- **"short: need 1 more carrot"** means it's time to shop. Each step's shortfall assumes the earlier steps aren't made yet, so the lines don't add up to a shopping list. Use `mise shopping` for that.
 - **"make beef stock first"** (or "make espagnole first") means that step is waiting on an earlier product. Anything after "Also short:" is what you'd also need to buy.
 - **"ready, but leaves beef stock at 2 cups, below the minimum of 8"** means you can make it now, but you'll be low on beef stock afterward.
 - **"×2"** means it takes two batches to cover your minimum plus what later steps need. Above, beef stock covers its own minimum, the espagnole and the demi-glace.
 - **"batch recipe not set"** means you need to run `mise batch set` for that product.
 - **"—" in the MIN column** means no minimum is set. That's expected for espagnole. If a stock or demi-glace shows "—", status adds a reminder to set one.
+
+## Shopping
+
+`mise shopping` totals the vegetables for every step on the make-next list,
+subtracts what you have, and tells you what to buy:
+
+```
+To make everything on the make-next list, buy:
+  1 onion (0.5 needed)
+  3 celery
+```
+
+- **Whole vegetables:** amounts round up, and the exact amount is shown in brackets.
+- **Vegetable minimums:** if you've set one, the list also brings you back up to it.
+- **Missing batch recipes:** a step with no batch recipe can't be counted. It's listed as "Not counted" instead.
 
 ## Good to know
 

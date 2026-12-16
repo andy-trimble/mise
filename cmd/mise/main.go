@@ -18,6 +18,7 @@ import (
 const usage = `usage: mise [--db PATH] <command> [args]
 
   status                          what's on hand, what to make next
+  shopping                        vegetables to buy for everything on the make-next list
   made <product> [--yield N]      record a batch (adds yield, deducts inputs)
   cooked <recipe>                 record cooking a recipe (deducts its uses)
   set <item> <amount>             correct a count
@@ -45,16 +46,17 @@ type env struct {
 type command func(e *env, args []string) error
 
 var commands = map[string]command{
-	"status": cmdStatus,
-	"made":   cmdMade,
-	"cooked": cmdCooked,
-	"set":    cmdSet,
-	"add":    cmdAdd,
-	"undo":   cmdUndo,
-	"log":    cmdLog,
-	"min":    cmdMin,
-	"batch":  cmdBatch,
-	"recipe": cmdRecipe,
+	"status":   cmdStatus,
+	"shopping": cmdShopping,
+	"made":     cmdMade,
+	"cooked":   cmdCooked,
+	"set":      cmdSet,
+	"add":      cmdAdd,
+	"undo":     cmdUndo,
+	"log":      cmdLog,
+	"min":      cmdMin,
+	"batch":    cmdBatch,
+	"recipe":   cmdRecipe,
 }
 
 // errUsage marks bad command-line usage (exit 2).
