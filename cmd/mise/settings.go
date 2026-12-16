@@ -40,14 +40,21 @@ func cmdBatch(e *env, args []string) error {
 		return showBatch(e, pos[0])
 	case "set":
 		fs := newFlags("batch set")
-		yield := fs.Float64("yield", 0, "")
+		yieldStr := fs.String("yield", "", "")
 		var inputs inputsFlag
 		fs.Var(&inputs, "input", "")
 		pos, err := parse(fs, args[1:], 1, "a product")
 		if err != nil {
 			return err
 		}
-		if err := e.svc.SetBatchDef(e.ctx, inventory.BatchDef{Product: pos[0], Yield: *yield, Inputs: inputs}); err != nil {
+		if *yieldStr == "" {
+			return usageErr("batch set needs --yield")
+		}
+		yield, err := parseAmount(*yieldStr)
+		if err != nil {
+			return err
+		}
+		if err := e.svc.SetBatchDef(e.ctx, inventory.BatchDef{Product: pos[0], Yield: yield, Inputs: inputs}); err != nil {
 			return err
 		}
 		return showBatch(e, pos[0])
@@ -85,8 +92,8 @@ func cmdRecipe(e *env, args []string) error {
 	case "add":
 		fs := newFlags("recipe add")
 		stock := fs.String("stock", "", "")
-		cups := fs.Float64("cups", 2, "")
-		demi := fs.Float64("demi", 1, "")
+		cupsStr := fs.String("cups", "2", "")
+		demiStr := fs.String("demi", "1", "")
 		pos, err := parse(fs, args[1:], 1, "a recipe name (quote it if it has spaces)")
 		if err != nil {
 			return err
@@ -94,7 +101,15 @@ func cmdRecipe(e *env, args []string) error {
 		if *stock == "" {
 			return usageErr("recipe add needs --stock beef or --stock chicken")
 		}
-		r, err := e.svc.AddRecipe(e.ctx, pos[0], *stock, *cups, *demi)
+		cups, err := parseAmount(*cupsStr)
+		if err != nil {
+			return err
+		}
+		demi, err := parseAmount(*demiStr)
+		if err != nil {
+			return err
+		}
+		r, err := e.svc.AddRecipe(e.ctx, pos[0], *stock, cups, demi)
 		if err != nil {
 			return err
 		}

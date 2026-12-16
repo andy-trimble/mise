@@ -13,7 +13,8 @@ type Store interface {
 	PutRecipe(ctx context.Context, r Recipe) error       // insert or replace
 	DeleteRecipe(ctx context.Context, name string) error // ErrNotFound
 	Apply(ctx context.Context, kind EntryKind, desc string, deltas []Qty) (LogEntry, error)
-	Log(ctx context.Context, n int) ([]LogEntry, error) // newest first
-	UndoLast(ctx context.Context) (LogEntry, error)     // ErrNothingToUndo
+	SetTo(ctx context.Context, item string, amount float64, desc string) (LogEntry, error) // logs the difference atomically
+	Log(ctx context.Context, n int) ([]LogEntry, error)                                    // newest first
+	UndoLast(ctx context.Context) (LogEntry, error)                                        // ErrNothingToUndo
 	Close() error
 }

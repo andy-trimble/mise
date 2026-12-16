@@ -58,14 +58,20 @@ var migrations = []string{
 }
 
 func migrate(db *sql.DB) error {
-	var v int
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
-		return err
-	}
-	for ; v < len(migrations); v++ {
+	for {
+		// Each step runs in an IMMEDIATE transaction (see Open) and re-reads
+		// user_version inside it, so concurrent first opens can't both migrate.
 		tx, err := db.Begin()
 		if err != nil {
 			return err
+		}
+		var v int
+		if err := tx.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if v >= len(migrations) {
+			return tx.Rollback()
 		}
 		if _, err := tx.Exec(migrations[v]); err != nil {
 			tx.Rollback()
@@ -79,5 +85,4 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
-	return nil
 }

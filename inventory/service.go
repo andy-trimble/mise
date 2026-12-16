@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -34,6 +35,15 @@ func FormatAmount(v float64, unit string) string {
 
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
+}
+
+func finite(vs ...float64) error {
+	for _, v := range vs {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return invalid("not a usable number: %v", v)
+		}
+	}
+	return nil
 }
 
 func notFound(what, name string) error {
@@ -120,6 +130,9 @@ func (s *Service) Made(ctx context.Context, product string, yield *float64) (Res
 	}
 	y := d.Yield
 	if yield != nil {
+		if err := finite(*yield); err != nil {
+			return Result{}, err
+		}
 		if *yield <= 0 {
 			return Result{}, invalid("yield must be more than 0")
 		}
@@ -155,6 +168,9 @@ func (s *Service) Cooked(ctx context.Context, recipe string) (Result, error) {
 // Set records a counted amount; the log stores the difference so undo works.
 func (s *Service) Set(ctx context.Context, name string, amount float64) (Result, error) {
 	name = ResolveName(name)
+	if err := finite(amount); err != nil {
+		return Result{}, err
+	}
 	if amount < 0 {
 		return Result{}, invalid("amount can't be negative")
 	}
@@ -162,13 +178,19 @@ func (s *Service) Set(ctx context.Context, name string, amount float64) (Result,
 	if err != nil {
 		return Result{}, err
 	}
-	return s.apply(ctx, EntryAdjust, fmt.Sprintf("set %s to %s", DisplayName(name), FormatAmount(amount, it.Unit)),
-		[]Qty{{name, amount - it.OnHand}})
+	e, err := s.Store.SetTo(ctx, name, amount, fmt.Sprintf("set %s to %s", DisplayName(name), FormatAmount(amount, it.Unit)))
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Entry: e}, nil
 }
 
 // Add adds to an amount; a negative amount means some was used.
 func (s *Service) Add(ctx context.Context, name string, amount float64) (Result, error) {
 	name = ResolveName(name)
+	if err := finite(amount); err != nil {
+		return Result{}, err
+	}
 	it, err := s.item(ctx, name)
 	if err != nil {
 		return Result{}, err
@@ -188,6 +210,9 @@ func (s *Service) Log(ctx context.Context, n int) ([]LogEntry, error) { return s
 // SetMin sets the minimum for a product or ingredient.
 func (s *Service) SetMin(ctx context.Context, name string, min float64) error {
 	name = ResolveName(name)
+	if err := finite(min); err != nil {
+		return err
+	}
 	if min < 0 {
 		return invalid("minimum can't be negative")
 	}
@@ -219,12 +244,23 @@ func (s *Service) SetBatchDef(ctx context.Context, d BatchDef) error {
 	if it.Kind != KindProduct {
 		return invalid("%s is not something you make", DisplayName(d.Product))
 	}
+	if err := finite(d.Yield); err != nil {
+		return err
+	}
 	if d.Yield <= 0 {
 		return invalid("yield must be more than 0")
 	}
 	inputs := make([]Qty, 0, len(d.Inputs))
+	seen := map[string]bool{}
 	for _, in := range d.Inputs {
 		in.Item = ResolveName(in.Item)
+		if seen[in.Item] {
+			return invalid("%s is listed more than once", in.Item)
+		}
+		seen[in.Item] = true
+		if err := finite(in.Amount); err != nil {
+			return err
+		}
 		if _, ok := m[in.Item]; !ok {
 			return invalid("unknown item %q", in.Item)
 		}
@@ -250,6 +286,9 @@ func (s *Service) AddRecipe(ctx context.Context, name, stock string, cups, demi 
 	st := ResolveName(stock)
 	if st != "beef-stock" && st != "chicken-stock" {
 		return Recipe{}, invalid("stock must be beef or chicken, not %q", stock)
+	}
+	if err := finite(cups, demi); err != nil {
+		return Recipe{}, err
 	}
 	if cups < 0 || demi < 0 {
 		return Recipe{}, invalid("amounts can't be negative")

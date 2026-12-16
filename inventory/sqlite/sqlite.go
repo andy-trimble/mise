@@ -4,7 +4,9 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,10 +31,14 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
-	dsn += "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	// busy_timeout first so the journal_mode switch also waits; immediate
+	// transactions take the write lock up front so concurrent writers queue
+	// instead of failing with SQLITE_BUSY.
+	q := "?_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_txlock=immediate"
 	if path != ":memory:" {
-		dsn = "file:" + dsn
+		dsn = "file:" + (&url.URL{Path: path}).EscapedPath()
 	}
+	dsn += q
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -44,7 +50,31 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if path != ":memory:" {
+		if err := useWAL(db); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	return &Store{db: db}, nil
+}
+
+// useWAL switches the file to WAL so readers don't block writers. The switch
+// needs exclusive access and SQLite doesn't wait for it, so retry while busy.
+// WAL is persistent: once set, later opens find it already on.
+func useWAL(db *sql.DB) error {
+	var err error
+	for i := 0; i < 100; i++ {
+		var mode string
+		if err = db.QueryRow(`PRAGMA journal_mode`).Scan(&mode); err == nil && strings.EqualFold(mode, "wal") {
+			return nil
+		}
+		if err = db.QueryRow(`PRAGMA journal_mode=WAL`).Scan(&mode); err == nil && strings.EqualFold(mode, "wal") {
+			return nil
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return fmt.Errorf("switching to WAL: %v", err)
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -178,8 +208,36 @@ func (s *Store) DeleteRecipe(ctx context.Context, name string) error {
 }
 
 func (s *Store) Apply(ctx context.Context, kind inventory.EntryKind, desc string, deltas []inventory.Qty) (inventory.LogEntry, error) {
-	e := inventory.LogEntry{At: time.Now().UTC().Truncate(time.Second), Kind: kind, Description: desc, Deltas: deltas}
+	var e inventory.LogEntry
 	err := s.tx(ctx, func(tx *sql.Tx) error {
+		var err error
+		e, err = applyTx(ctx, tx, kind, desc, deltas)
+		return err
+	})
+	return e, err
+}
+
+// SetTo sets item to amount, logging the difference, all in one transaction.
+func (s *Store) SetTo(ctx context.Context, item string, amount float64, desc string) (inventory.LogEntry, error) {
+	var e inventory.LogEntry
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		var cur float64
+		err := tx.QueryRowContext(ctx, `SELECT on_hand FROM items WHERE name = ?`, item).Scan(&cur)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("%w: unknown item %q", inventory.ErrNotFound, item)
+		}
+		if err != nil {
+			return err
+		}
+		e, err = applyTx(ctx, tx, inventory.EntryAdjust, desc, []inventory.Qty{{Item: item, Amount: amount - cur}})
+		return err
+	})
+	return e, err
+}
+
+func applyTx(ctx context.Context, tx *sql.Tx, kind inventory.EntryKind, desc string, deltas []inventory.Qty) (inventory.LogEntry, error) {
+	e := inventory.LogEntry{At: time.Now().UTC().Truncate(time.Second), Kind: kind, Description: desc, Deltas: deltas}
+	err := func() error {
 		if err := applyDeltas(ctx, tx, deltas, 1); err != nil {
 			return err
 		}
@@ -198,7 +256,7 @@ func (s *Store) Apply(ctx context.Context, kind inventory.EntryKind, desc string
 			}
 		}
 		return nil
-	})
+	}()
 	return e, err
 }
 
