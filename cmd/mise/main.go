@@ -45,6 +45,13 @@ type env struct {
 type command func(e *env, args []string) error
 
 var commands = map[string]command{
+	"status": cmdStatus,
+	"made":   cmdMade,
+	"cooked": cmdCooked,
+	"set":    cmdSet,
+	"add":    cmdAdd,
+	"undo":   cmdUndo,
+	"log":    cmdLog,
 	"min":    cmdMin,
 	"batch":  cmdBatch,
 	"recipe": cmdRecipe,
