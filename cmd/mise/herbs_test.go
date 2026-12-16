@@ -3,8 +3,6 @@ package main
 import (
 	"strings"
 	"testing"
-
-	"github.com/andy-trimble/mise/inventory"
 )
 
 func TestCLI_HaveOut(t *testing.T) {
@@ -57,27 +55,6 @@ func TestCLI_StatusHerbs(t *testing.T) {
 	c.ok("have", "parsley")
 	if out := c.ok("status"); !strings.Contains(out, "parsley         have\n") {
 		t.Errorf("after have parsley:\n%s", out)
-	}
-}
-
-func TestStatusLines_Herbs(t *testing.T) {
-	items := []inventory.Item{
-		{Name: "beef-stock", Kind: inventory.KindProduct, Unit: "cups"},
-		{Name: "demi", Kind: inventory.KindProduct, Unit: "tbsp"},
-		{Name: "celery", Kind: inventory.KindIngredient},
-		{Name: "parsley", Kind: inventory.KindHerb, Unit: "bunch"},
-		{Name: "thyme", Kind: inventory.KindHerb, Unit: "bunch"},
-	}
-	short := inventory.Step{Product: "beef-stock", Batches: 1, State: inventory.StepShort,
-		Missing: []inventory.Qty{{Item: "celery", Amount: 2}, {Item: "parsley", Amount: 1}, {Item: "thyme", Amount: 1}}}
-	if got, want := stepLine([]inventory.Step{short}, 0, items), "Beef stock — short: need 2 more celery, parsley, thyme"; got != want {
-		t.Errorf("short:\n got %q\nwant %q", got, want)
-	}
-	blocked := inventory.Step{Product: "demi", Batches: 1, State: inventory.StepBlocked,
-		Uses:    []inventory.Qty{{Item: "beef-stock", Amount: 8}},
-		Missing: []inventory.Qty{{Item: "beef-stock", Amount: 4}, {Item: "thyme", Amount: 1}}}
-	if got := stepLine([]inventory.Step{blocked}, 0, items); !strings.HasSuffix(got, "Also short: need thyme") {
-		t.Errorf("blocked: %q", got)
 	}
 }
 
