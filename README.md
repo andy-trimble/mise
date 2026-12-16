@@ -103,6 +103,8 @@ went in.
 ## Reading `status`
 
 ```
+4 batches to make · nothing to buy
+
 PRODUCT         ON HAND   MIN
 beef stock      6 cups    8      ▼ below minimum
 espagnole       0 cups    —
@@ -119,18 +121,25 @@ parsley         have
 thyme           have
 
 MAKE NEXT
-1. Beef stock ×2 — ready to make (uses 4 onions, 4 carrots, 4 celery)
-2. Espagnole — ready after step 1 (uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery)
-3. Demi-glace — ready after steps 1 and 2 (uses 8 cups espagnole, 8 cups beef stock)
+1 ✓ Beef stock ×2      ready
+    uses 4 onions, 4 carrots, 4 celery
+2 ✓ Espagnole          ready after 1
+    uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery
+3 ✓ Demi-glace         ready after 1 and 2
+    uses 8 cups espagnole, 8 cups beef stock
 ```
 
-- **The list is in order.** Beef stock comes before espagnole, which comes before demi-glace. Each step counts what the earlier steps make and use, so if every step says "ready," you have enough for all of them. "Ready after steps 1 and 2" means the steps it depends on.
-- **"short: need 1 more carrot"** (or "need thyme") means it's time to shop. Each step's shortfall assumes the earlier steps aren't made yet, so the lines don't add up to a shopping list. Use `mise shopping` for that.
-- **"make beef stock first"** (or "make espagnole first") means that step is waiting on an earlier product. Anything after "Also short:" is what you'd also need to buy.
-- **"ready, but leaves beef stock at 2 cups, below the minimum of 8"** means you can make it now, but you'll be low on beef stock afterward.
+- **The first line is the short answer:** how many batches to make and what to buy for them (the same list as `mise shopping`).
+- **The list is in order.** Beef stock comes before espagnole, which comes before demi-glace. Each step counts what the earlier steps make and use, so if every step says "ready," you have enough for all of them. "Ready after 1 and 2" names the steps it depends on.
+- **The mark before each step:**
+  - **✓ ready**: you can make it now (or after the steps it names).
+  - **! ready, but leaves beef stock below its minimum**: you can make it, but you'll be low on beef stock afterward. The detail line says how low.
+  - **✗ short**: time to shop. The line below says what's missing, e.g. "need 1 more carrot" or "need thyme". Each step's shortfall assumes the earlier steps aren't made yet, so these lines don't add up to a shopping list; the first line and `mise shopping` do.
+  - **✗ waiting on 1**: the step needs what an earlier step makes. "Also need …" below it is what you'd also have to buy.
+  - **? no batch recipe**: run `mise batch set` for that product.
 - **"×2"** means it takes two batches to cover your minimum plus what later steps need. Above, beef stock covers its own minimum, the espagnole and the demi-glace.
-- **"batch recipe not set"** means you need to run `mise batch set` for that product.
 - **"—" in the MIN column** means no minimum is set. That's expected for espagnole. If a stock or demi-glace shows "—", status adds a reminder to set one.
+- **Color:** in a terminal, ▼ / ✗ / out are red, ✓ / have are green and ! is yellow. It turns off when you pipe the output, set `NO_COLOR`, or pass `--no-color` (e.g. `mise --no-color status`).
 
 ## Herbs
 
@@ -138,7 +147,7 @@ Parsley and thyme are tracked as **have** or **out**, not amounts:
 
 - `mise have thyme` when you buy a bunch, `mise out thyme` when it's gone. Both go in the log, and `undo` works on them.
 - **Every batch needs both herbs**, including demi-glace. You don't list them in `batch set`, and trying to is an error.
-- **While an herb is out,** every step on the make-next list lists it as missing, e.g. "short: need 2 more celery, thyme", or "Also short: need thyme" after a step that's waiting on an earlier one.
+- **While an herb is out,** every step on the make-next list lists it as missing, e.g. "need 2 more celery, thyme", or "also need thyme" under a step that's waiting on an earlier one.
 - **Making a batch doesn't use up an herb.** You decide when a bunch is finished. `made` still works while you're marked out of one, but it warns you.
 
 ## Shopping

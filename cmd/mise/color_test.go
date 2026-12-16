@@ -2,8 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"io"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/andy-trimble/mise/inventory"
+	"github.com/andy-trimble/mise/inventory/sqlite"
 )
 
 func TestPainter(t *testing.T) {
@@ -58,5 +64,31 @@ func TestCLI_StatusPlainWhenPiped(t *testing.T) {
 	}
 	if _, errs, _ := c.run("help"); !strings.Contains(errs, "--no-color") {
 		t.Error("help doesn't mention --no-color")
+	}
+}
+
+func TestStatus_ColorKeepsLayout(t *testing.T) {
+	c := sketch(t)
+	c.ok("out", "thyme")
+	plain := c.ok("status")
+
+	st, err := sqlite.Open(c.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	var out bytes.Buffer
+	e := &env{ctx: context.Background(), svc: &inventory.Service{Store: st}, stdout: &out, stderr: io.Discard, paint: painter{true}}
+	if err := cmdStatus(e, nil); err != nil {
+		t.Fatal(err)
+	}
+	colored := out.String()
+	for _, want := range []string{"\x1b[31m▼ below minimum\x1b[0m", "\x1b[31mout\x1b[0m", "\x1b[32mhave\x1b[0m", "\x1b[1mMAKE NEXT\x1b[0m", "\x1b[31m✗\x1b[0m"} {
+		if !strings.Contains(colored, want) {
+			t.Errorf("colored output missing %q", want)
+		}
+	}
+	if stripped := regexp.MustCompile("\x1b\\[[0-9]+m").ReplaceAllString(colored, ""); stripped != plain {
+		t.Errorf("color changed the layout:\n%s\n---\n%s", stripped, plain)
 	}
 }
