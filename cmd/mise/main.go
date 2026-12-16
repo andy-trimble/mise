@@ -15,7 +15,7 @@ import (
 	"github.com/andy-trimble/mise/inventory/sqlite"
 )
 
-const usage = `usage: mise [--db PATH] <command> [args]
+const usage = `usage: mise [--db PATH] [--no-color] <command> [args]
 
   status                          what's on hand, what to make next
   shopping                        vegetables and herbs to buy for everything on the make-next list
@@ -35,6 +35,7 @@ const usage = `usage: mise [--db PATH] <command> [args]
 Products: beef, espagnole, demi, chicken. Vegetables: onion, carrot, celery.
 Herbs: parsley, thyme.
 Database: --db, else $MISE_DB, else ~/.local/share/mise/mise.db
+Color: on in a terminal; off with --no-color, NO_COLOR, or when piped.
 `
 
 // env is what each command gets.
@@ -43,6 +44,7 @@ type env struct {
 	svc    *inventory.Service
 	stdout io.Writer
 	stderr io.Writer
+	paint  painter
 }
 
 type command func(e *env, args []string) error
@@ -74,6 +76,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	fs := flag.NewFlagSet("mise", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dbFlag := fs.String("db", "", "database path")
+	noColor := fs.Bool("no-color", false, "disable color")
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprint(stderr, usage)
 		return 2
@@ -99,7 +102,8 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return 1
 	}
 	defer st.Close()
-	e := &env{ctx: context.Background(), svc: &inventory.Service{Store: st}, stdout: stdout, stderr: stderr}
+	e := &env{ctx: context.Background(), svc: &inventory.Service{Store: st}, stdout: stdout, stderr: stderr,
+		paint: painter{colorEnabled(stdout, *noColor, getenv)}}
 	if err := cmd(e, rest[1:]); err != nil {
 		if errors.Is(err, errUsage) {
 			fmt.Fprintf(stderr, "mise: %s (run 'mise help' for usage)\n", strings.TrimPrefix(err.Error(), "usage: "))
