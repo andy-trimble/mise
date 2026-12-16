@@ -4,7 +4,7 @@ import "github.com/andy-trimble/mise/inventory"
 
 func herbCmd(name string, fn func(e *env, herb string) (inventory.Result, error)) command {
 	return func(e *env, args []string) error {
-		pos, err := parse(newFlags(name), args, 1, "a herb (parsley or thyme)")
+		pos, err := parse(newFlags(name), args, 1, "an herb (parsley or thyme)")
 		if err != nil {
 			return err
 		}

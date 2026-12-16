@@ -88,3 +88,17 @@ func TestCLI_ShoppingHerbs(t *testing.T) {
 		t.Errorf("got %q", out)
 	}
 }
+
+func TestCLI_HerbWordingFixes(t *testing.T) {
+	c := newCLI(t)
+	// Fresh DB: herbs are out, nothing to make. Shopping must not claim you have herbs.
+	if out := c.ok("shopping"); strings.Contains(out, "you have") || strings.TrimSpace(out) != "Nothing to buy for the make-next list." {
+		t.Errorf("shopping on fresh DB: %q", out)
+	}
+	if _, errs, _ := c.run("have", "onion"); !strings.Contains(errs, "isn't an herb") {
+		t.Errorf("have onion: %q", errs)
+	}
+	if _, errs, _ := c.run("have"); !strings.Contains(errs, "an herb (parsley or thyme)") {
+		t.Errorf("have with no arg: %q", errs)
+	}
+}

@@ -186,12 +186,12 @@ func herbErr(name string) error {
 	return invalid("%s is tracked as have or out — use: mise have %s or mise out %s", name, name, name)
 }
 
-// Have marks a herb as on hand.
+// Have marks an herb as on hand.
 func (s *Service) Have(ctx context.Context, herb string) (Result, error) {
 	return s.setHerb(ctx, herb, true)
 }
 
-// Out marks a herb as used up.
+// Out marks an herb as used up.
 func (s *Service) Out(ctx context.Context, herb string) (Result, error) {
 	return s.setHerb(ctx, herb, false)
 }
@@ -203,7 +203,7 @@ func (s *Service) setHerb(ctx context.Context, herb string, have bool) (Result, 
 		return Result{}, err
 	}
 	if it.Kind != KindHerb {
-		return Result{}, invalid("%s isn't a herb — use: mise set %s <amount>", DisplayName(herb), herb)
+		return Result{}, invalid("%s isn't an herb — use: mise set %s <amount>", DisplayName(herb), herb)
 	}
 	amount, desc := 0.0, "out of "+herb
 	if have {

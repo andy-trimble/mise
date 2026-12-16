@@ -33,7 +33,7 @@ func TestCLI_Shopping(t *testing.T) {
 
 func TestCLI_ShoppingNothing(t *testing.T) {
 	c := newCLI(t)
-	if out := c.ok("shopping"); strings.TrimSpace(out) != "Nothing to buy — you have the vegetables and herbs for everything on the make-next list." {
+	if out := c.ok("shopping"); strings.TrimSpace(out) != "Nothing to buy for the make-next list." {
 		t.Errorf("got %q", out)
 	}
 }

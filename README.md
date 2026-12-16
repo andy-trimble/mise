@@ -138,7 +138,7 @@ Parsley and thyme are tracked as **have** or **out**, not amounts:
 
 - `mise have thyme` when you buy a bunch, `mise out thyme` when it's gone. Both go in the log, and `undo` works on them.
 - **Every batch needs both herbs**, including demi-glace. You don't list them in `batch set`, and trying to is an error.
-- **While an herb is out,** every step on the make-next list shows as short, e.g. "need 2 more celery, thyme".
+- **While an herb is out,** every step on the make-next list lists it as missing, e.g. "short: need 2 more celery, thyme", or "Also short: need thyme" after a step that's waiting on an earlier one.
 - **Making a batch doesn't use up an herb.** You decide when a bunch is finished. `made` still works while you're marked out of one, but it warns you.
 
 ## Shopping
@@ -162,14 +162,14 @@ To make everything on the make-next list, buy:
 - **Names:** `beef`, `chicken`, `espagnole` and `demi` all work, as do longer forms like `beef stock`, `espagnole sauce` and `demi-glace`. Vegetables accept `onions` and `carrots` too.
 - **Fractions** work: `mise add onion 0.5`.
 - **Going below zero** is allowed, because the real world wins. You'll get a warning to fix the count with `mise set`.
-- **Undo** steps back through amount changes (`made`, `cooked`, `set`, `add`) one at a time. It doesn't undo settings like minimums, batches or recipes, but those commands print what they changed, so just run them again.
+- **Undo** steps back through inventory changes (`made`, `cooked`, `set`, `add`, `have`, `out`) one at a time. It doesn't undo settings like minimums, batches or recipes, but those commands print what they changed, so just run them again.
 - **Vegetable minimums:** `mise min onion 4` works too. Onions get flagged when low, but they never appear in "make next".
 
 ## Upgrading from before herbs were tracked
 
 Opening an existing database adds parsley and thyme, both marked **out**,
 because `mise` can't know what's in your fridge. Every step on the make-next
-list will show as short until you run `mise have parsley` and
+list will list them as missing until you run `mise have parsley` and
 `mise have thyme`. Nothing else changes.
 
 ## Upgrading from before espagnole was tracked
