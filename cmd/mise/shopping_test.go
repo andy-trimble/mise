@@ -16,6 +16,8 @@ func realCLI(t *testing.T) *cli {
 	c.ok("min", "beef", "2")
 	c.ok("min", "chicken", "2")
 	c.ok("min", "demi", "4")
+	c.ok("have", "parsley")
+	c.ok("have", "thyme")
 	return c
 }
 
@@ -31,7 +33,7 @@ func TestCLI_Shopping(t *testing.T) {
 
 func TestCLI_ShoppingNothing(t *testing.T) {
 	c := newCLI(t)
-	if out := c.ok("shopping"); strings.TrimSpace(out) != "Nothing to buy — you have the vegetables for everything on the make-next list." {
+	if out := c.ok("shopping"); strings.TrimSpace(out) != "Nothing to buy — you have the vegetables and herbs for everything on the make-next list." {
 		t.Errorf("got %q", out)
 	}
 }

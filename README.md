@@ -5,8 +5,9 @@
 A command-line tool for keeping homemade beef stock, chicken stock and
 demi-glace on hand, including the espagnole made on the way to demi-glace.
 It tracks how much of each you have against a minimum, counts the onions,
-carrots and celery your batches use, and tells you which batch to make next
-and whether you have the vegetables for it.
+carrots and celery your batches use, keeps track of whether you have parsley
+and thyme, and tells you which batch to make next and whether you have what
+it needs.
 
 ## Install
 
@@ -74,6 +75,8 @@ mise set demi 3
 mise set onion 6
 mise set carrot 6
 mise set celery 6
+mise have parsley
+mise have thyme
 ```
 
 ## Day to day
@@ -87,6 +90,8 @@ mise set celery 6
 | cook a recipe | `mise cooked risotto` |
 | buy vegetables | `mise add onion 3` |
 | use some outside a recipe | `mise add carrot -2` |
+| buy a bunch of an herb | `mise have thyme` |
+| use up an herb | `mise out thyme` |
 | count the freezer and it's off | `mise set chicken 10` |
 | made a mistake | `mise undo` |
 | want to see history | `mise log` (or `mise log -n 5`) |
@@ -109,6 +114,10 @@ onion           6
 carrot          6
 celery          6
 
+HERBS
+parsley         have
+thyme           have
+
 MAKE NEXT
 1. Beef stock ×2 — ready to make (uses 4 onions, 4 carrots, 4 celery)
 2. Espagnole — ready after step 1 (uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery)
@@ -116,12 +125,21 @@ MAKE NEXT
 ```
 
 - **The list is in order.** Beef stock comes before espagnole, which comes before demi-glace. Each step counts what the earlier steps make and use, so if every step says "ready," you have enough for all of them. "Ready after steps 1 and 2" means the steps it depends on.
-- **"short: need 1 more carrot"** means it's time to shop. Each step's shortfall assumes the earlier steps aren't made yet, so the lines don't add up to a shopping list. Use `mise shopping` for that.
+- **"short: need 1 more carrot"** (or "need thyme") means it's time to shop. Each step's shortfall assumes the earlier steps aren't made yet, so the lines don't add up to a shopping list. Use `mise shopping` for that.
 - **"make beef stock first"** (or "make espagnole first") means that step is waiting on an earlier product. Anything after "Also short:" is what you'd also need to buy.
 - **"ready, but leaves beef stock at 2 cups, below the minimum of 8"** means you can make it now, but you'll be low on beef stock afterward.
 - **"×2"** means it takes two batches to cover your minimum plus what later steps need. Above, beef stock covers its own minimum, the espagnole and the demi-glace.
 - **"batch recipe not set"** means you need to run `mise batch set` for that product.
 - **"—" in the MIN column** means no minimum is set. That's expected for espagnole. If a stock or demi-glace shows "—", status adds a reminder to set one.
+
+## Herbs
+
+Parsley and thyme are tracked as **have** or **out**, not amounts:
+
+- `mise have thyme` when you buy a bunch, `mise out thyme` when it's gone. Both go in the log, and `undo` works on them.
+- **Every batch needs both herbs**, including demi-glace. You don't list them in `batch set`, and trying to is an error.
+- **While an herb is out,** every step on the make-next list shows as short, e.g. "need 2 more celery, thyme".
+- **Making a batch doesn't use up an herb.** You decide when a bunch is finished. `made` still works while you're marked out of one, but it warns you.
 
 ## Shopping
 
@@ -135,6 +153,7 @@ To make everything on the make-next list, buy:
 ```
 
 - **Whole vegetables:** amounts round up, and the exact amount is shown in brackets.
+- **Herbs:** if any batch is on the list and you're out of an herb, it adds "1 bunch thyme".
 - **Vegetable minimums:** if you've set one, the list also brings you back up to it.
 - **Missing batch recipes:** a step with no batch recipe can't be counted. It's listed as "Not counted" instead.
 
@@ -145,6 +164,13 @@ To make everything on the make-next list, buy:
 - **Going below zero** is allowed, because the real world wins. You'll get a warning to fix the count with `mise set`.
 - **Undo** steps back through amount changes (`made`, `cooked`, `set`, `add`) one at a time. It doesn't undo settings like minimums, batches or recipes, but those commands print what they changed, so just run them again.
 - **Vegetable minimums:** `mise min onion 4` works too. Onions get flagged when low, but they never appear in "make next".
+
+## Upgrading from before herbs were tracked
+
+Opening an existing database adds parsley and thyme, both marked **out**,
+because `mise` can't know what's in your fridge. Every step on the make-next
+list will show as short until you run `mise have parsley` and
+`mise have thyme`. Nothing else changes.
 
 ## Upgrading from before espagnole was tracked
 
