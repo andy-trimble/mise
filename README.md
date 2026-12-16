@@ -129,7 +129,7 @@ MAKE NEXT
     uses 8 cups espagnole, 8 cups beef stock
 ```
 
-- **The first line is the short answer:** how many batches to make and what to buy for them (the same list as `mise shopping`).
+- **The first line is the short answer:** how many batches to make and what to buy for them (the same list as `mise shopping`). If a product has no batch recipe yet, it says so there too, since its needs can't be counted.
 - **The list is in order.** Beef stock comes before espagnole, which comes before demi-glace. Each step counts what the earlier steps make and use, so if every step says "ready," you have enough for all of them. "Ready after 1 and 2" names the steps it depends on.
 - **The mark before each step:**
   - **✓ ready**: you can make it now (or after the steps it names).

@@ -69,7 +69,7 @@ func TestStepView(t *testing.T) {
 				"a batch uses 8 cups espagnole (you have 0 cups) and 8 cups beef stock (you have 6 cups)"}},
 		{"waiting on a no-recipe step", []inventory.Step{noDefEsp, {Product: "demi", Batches: 1, State: inventory.StepBlocked,
 			Uses: []inventory.Qty{{Item: "espagnole", Amount: 8}}, Missing: []inventory.Qty{{Item: "espagnole", Amount: 8}}}},
-			stepParts{"✗", "waiting on 1", ""}},
+			stepParts{"✗", "waiting on 1", "a batch uses 8 cups espagnole, you have 0 cups"}},
 		{"no def", []inventory.Step{{Product: "chicken-stock", Batches: 1, State: inventory.StepNoBatchDef}},
 			stepParts{"?", "no batch recipe", "run: mise batch set chicken-stock --yield N --input ITEM=N ..."}},
 	}
@@ -118,5 +118,28 @@ func TestCLI_StatusSummaryFirst(t *testing.T) {
 	out := c.ok("status")
 	if first := strings.SplitN(out, "\n", 2)[0]; !strings.HasSuffix(first, "to make · buy 1 carrot") {
 		t.Errorf("first line %q\n%s", first, out)
+	}
+}
+
+func TestSummaryLine_NoBatchRecipe(t *testing.T) {
+	items := layoutItems()
+	for i := range items {
+		items[i].OnHand = 9
+	}
+	noBeef := inventory.Step{Product: "beef-stock", Batches: 1, State: inventory.StepNoBatchDef}
+	noChicken := inventory.Step{Product: "chicken-stock", Batches: 1, State: inventory.StepNoBatchDef}
+	ready := inventory.Step{Product: "demi", Batches: 1, State: inventory.StepReady}
+	cases := []struct {
+		steps []inventory.Step
+		want  string
+	}{
+		{[]inventory.Step{noBeef}, "Can't plan yet · beef stock needs a batch recipe"},
+		{[]inventory.Step{noBeef, noChicken}, "Can't plan yet · beef stock and chicken stock need batch recipes"},
+		{[]inventory.Step{noBeef, ready}, "1 batch to make · nothing to buy · beef stock needs a batch recipe"},
+	}
+	for _, c := range cases {
+		if got := summaryLine(inventory.Status{Items: items, Steps: c.steps}); got != c.want {
+			t.Errorf("\n got %q\nwant %q", got, c.want)
+		}
 	}
 }

@@ -217,9 +217,12 @@ func stepView(steps []inventory.Step, i int, items []inventory.Item) stepParts {
 				other = append(other, m)
 				continue
 			}
-			if n := earlier(m.Item); n > 0 {
+			n := earlier(m.Item)
+			if n > 0 {
 				nums = append(nums, n)
-				continue
+				if steps[n-1].State != inventory.StepNoBatchDef {
+					continue // the earlier step covers it
+				}
 			}
 			total := 0.0
 			for _, u := range s.Uses {
@@ -227,7 +230,9 @@ func stepView(steps []inventory.Step, i int, items []inventory.Item) stepParts {
 					total = u.Amount
 				}
 			}
-			waits = append(waits, inventory.DisplayName(m.Item))
+			if n == 0 {
+				waits = append(waits, inventory.DisplayName(m.Item))
+			}
 			uses = append(uses, qtyText(inventory.Qty{Item: m.Item, Amount: total}, units))
 			haves = append(haves, inventory.FormatAmount(total-m.Amount, units[m.Item]))
 		}
@@ -269,8 +274,22 @@ func summaryLine(st inventory.Status) string {
 		return "Nothing to make — everything is at or above its minimum."
 	}
 	n := 0
+	var noRecipe []string
 	for _, s := range st.Steps {
-		n += max(s.Batches, 1)
+		if s.State == inventory.StepNoBatchDef {
+			noRecipe = append(noRecipe, inventory.DisplayName(s.Product))
+			continue
+		}
+		n += s.Batches
+	}
+	tail := ""
+	if len(noRecipe) == 1 {
+		tail = " · " + noRecipe[0] + " needs a batch recipe"
+	} else if len(noRecipe) > 1 {
+		tail = " · " + joinAnd(noRecipe) + " need batch recipes"
+	}
+	if n == 0 {
+		return "Can't plan yet" + tail
 	}
 	head := fmt.Sprintf("%d batches to make", n)
 	if n == 1 {
@@ -290,7 +309,7 @@ func summaryLine(st inventory.Status) string {
 		}
 	}
 	if len(buy) == 0 {
-		return head + " · nothing to buy"
+		return head + " · nothing to buy" + tail
 	}
-	return head + " · buy " + strings.Join(buy, ", ")
+	return head + " · buy " + strings.Join(buy, ", ") + tail
 }
