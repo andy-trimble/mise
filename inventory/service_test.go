@@ -208,7 +208,7 @@ func TestService_StatusUsesPlan(t *testing.T) {
 	must(t, s.SetMin(ctx, "chicken", 8))
 	st, err := s.Status(ctx)
 	must(t, err)
-	if len(st.Items) != 6 || len(st.Steps) != 2 || st.Steps[0].Product != "beef-stock" || st.Steps[1].Product != "demi" {
+	if len(st.Items) != 7 || len(st.Steps) != 2 || st.Steps[0].Product != "beef-stock" || st.Steps[1].Product != "demi" {
 		t.Fatalf("status %+v", st)
 	}
 }

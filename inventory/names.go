@@ -6,6 +6,7 @@ var aliases = map[string]string{
 	"beef": "beef-stock", "beef stock": "beef-stock", "beef-stock": "beef-stock",
 	"chicken": "chicken-stock", "chicken stock": "chicken-stock", "chicken-stock": "chicken-stock",
 	"demi": "demi", "demi-glace": "demi", "demi glace": "demi", "demiglace": "demi",
+	"espagnole": "espagnole", "espagnole sauce": "espagnole", "espagnole-sauce": "espagnole",
 	"onion": "onion", "onions": "onion",
 	"carrot": "carrot", "carrots": "carrot",
 	"celery": "celery",

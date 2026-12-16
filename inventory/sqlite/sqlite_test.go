@@ -42,8 +42,9 @@ func TestStore_SeedsItems(t *testing.T) {
 	}
 	want := []inventory.Item{
 		{Name: "beef-stock", Kind: inventory.KindProduct, Unit: "cups"},
-		{Name: "chicken-stock", Kind: inventory.KindProduct, Unit: "cups"},
+		{Name: "espagnole", Kind: inventory.KindProduct, Unit: "cups"},
 		{Name: "demi", Kind: inventory.KindProduct, Unit: "tbsp"},
+		{Name: "chicken-stock", Kind: inventory.KindProduct, Unit: "cups"},
 		{Name: "onion", Kind: inventory.KindIngredient},
 		{Name: "carrot", Kind: inventory.KindIngredient},
 		{Name: "celery", Kind: inventory.KindIngredient},
@@ -69,7 +70,7 @@ func TestStore_ReopenDoesNotReseed(t *testing.T) {
 	}
 	defer s.Close()
 	m := onHand(t, s)
-	if len(m) != 6 || m["onion"] != 5 {
+	if len(m) != 7 || m["onion"] != 5 {
 		t.Fatalf("got %v", m)
 	}
 }

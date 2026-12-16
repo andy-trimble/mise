@@ -55,6 +55,16 @@ var migrations = []string{
 		('onion', 'ingredient', '', 4),
 		('carrot', 'ingredient', '', 5),
 		('celery', 'ingredient', '', 6);`,
+
+	// v2: espagnole is made on its own day, so it's tracked as a product.
+	// List the beef chain together: beef stock, espagnole, demi, then chicken.
+	`INSERT INTO items (name, kind, unit, seq) VALUES ('espagnole', 'product', 'cups', 2);
+	UPDATE items SET seq = 1 WHERE name = 'beef-stock';
+	UPDATE items SET seq = 3 WHERE name = 'demi';
+	UPDATE items SET seq = 4 WHERE name = 'chicken-stock';
+	UPDATE items SET seq = 5 WHERE name = 'onion';
+	UPDATE items SET seq = 6 WHERE name = 'carrot';
+	UPDATE items SET seq = 7 WHERE name = 'celery';`,
 }
 
 func migrate(db *sql.DB) error {
