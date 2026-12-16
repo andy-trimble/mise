@@ -3,7 +3,7 @@ package sqlite
 import (
 	"testing"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 // SetTo computes the change inside its own transaction, so the log records the real difference.

@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 var ctx = context.Background()

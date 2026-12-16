@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 // A database created by schema version 1, with data in it, keeps everything

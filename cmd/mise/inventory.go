@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 func printResult(e *env, r inventory.Result) error {

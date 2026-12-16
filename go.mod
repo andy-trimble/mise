@@ -1,4 +1,4 @@
-module mise
+module github.com/andy-trimble/mise
 
 go 1.27
 

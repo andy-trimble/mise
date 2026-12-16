@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 func TestService_RejectsNonFinite(t *testing.T) {

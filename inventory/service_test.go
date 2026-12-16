@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"mise/inventory"
-	"mise/inventory/sqlite"
+	"github.com/andy-trimble/mise/inventory"
+	"github.com/andy-trimble/mise/inventory/sqlite"
 )
 
 var ctx = context.Background()

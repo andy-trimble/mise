@@ -14,7 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 // Store is an inventory.Store backed by SQLite.

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 // Several processes opening a brand-new database at once must all succeed.

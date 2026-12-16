@@ -11,8 +11,8 @@ import (
 	"os"
 	"strings"
 
-	"mise/inventory"
-	"mise/inventory/sqlite"
+	"github.com/andy-trimble/mise/inventory"
+	"github.com/andy-trimble/mise/inventory/sqlite"
 )
 
 const usage = `usage: mise [--db PATH] <command> [args]

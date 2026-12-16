@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 func cmdShopping(e *env, args []string) error {

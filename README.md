@@ -9,8 +9,14 @@ and whether you have the vegetables for it.
 ## Install
 
 ```
+go install github.com/andy-trimble/mise/cmd/mise@latest
+```
+
+That puts `mise` in `$(go env GOPATH)/bin`. Or build from a checkout:
+
+```
 go build -o mise ./cmd/mise
-mv mise /usr/local/bin/      # or anywhere on your PATH
+mv mise ~/.local/bin/      # or anywhere on your PATH
 ```
 
 Data lives in `~/.local/share/mise/mise.db`. Override it with `--db PATH`

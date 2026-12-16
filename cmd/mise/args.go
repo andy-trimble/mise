@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 // parseInterspersed parses flags that may appear before, between or after

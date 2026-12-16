@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 func cmdStatus(e *env, args []string) error {

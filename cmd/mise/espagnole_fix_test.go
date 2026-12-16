@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"mise/inventory"
+	"github.com/andy-trimble/mise/inventory"
 )
 
 func TestCLI_HelpAndErrorsMentionEspagnole(t *testing.T) {
