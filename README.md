@@ -178,8 +178,8 @@ go test ./...
 go vet ./...
 ```
 
-GitHub Actions runs `gofmt`, `go vet` and `go test -race` on Linux and macOS
-for every push to `main` and every pull request
+GitHub Actions runs `gofmt`, `go vet` and `go test -race` on Linux for
+every push to `main` and every pull request
 (`.github/workflows/test.yml`).
 
 | Path | What's there |
