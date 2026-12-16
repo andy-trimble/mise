@@ -130,7 +130,7 @@ func TestService_NegativeWarns(t *testing.T) {
 	s.Set(ctx, "demi", 5)
 	res, err := s.Cooked(ctx, "risotto")
 	must(t, err)
-	want := []string{"chicken stock is now -1 cups — fix with: mise set chicken-stock <amount>"}
+	want := []string{"chicken stock is now -1 cup — fix with: mise set chicken-stock <amount>"}
 	if !reflect.DeepEqual(res.Warnings, want) {
 		t.Fatalf("warnings %q", res.Warnings)
 	}
@@ -240,7 +240,7 @@ func TestFormatAmount(t *testing.T) {
 		v    float64
 		unit string
 		want string
-	}{{16, "cups", "16 cups"}, {1.5, "tbsp", "1.5 tbsp"}, {3, "", "3"}, {-1, "cups", "-1 cups"}}
+	}{{16, "cups", "16 cups"}, {1.5, "tbsp", "1.5 tbsp"}, {3, "", "3"}, {-1, "cups", "-1 cup"}, {1, "cups", "1 cup"}, {0.5, "cups", "0.5 cups"}, {1, "tbsp", "1 tbsp"}, {-2, "cups", "-2 cups"}}
 	for _, c := range cases {
 		if got := inventory.FormatAmount(c.v, c.unit); got != c.want {
 			t.Errorf("FormatAmount(%v,%q) = %q, want %q", c.v, c.unit, got, c.want)

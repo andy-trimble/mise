@@ -57,7 +57,7 @@ func TestCLI_NegativeWarning(t *testing.T) {
 	c.ok("set", "chicken", "1")
 	c.ok("set", "demi", "3")
 	_, errs, code := c.run("cooked", "risotto")
-	if code != 0 || !strings.Contains(errs, "chicken stock is now -1 cups — fix with: mise set chicken-stock <amount>") {
+	if code != 0 || !strings.Contains(errs, "chicken stock is now -1 cup — fix with: mise set chicken-stock <amount>") {
 		t.Errorf("code %d stderr %q", code, errs)
 	}
 }

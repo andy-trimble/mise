@@ -30,8 +30,16 @@ func FormatAmount(v float64, unit string) string {
 	if unit == "" {
 		return s
 	}
+	if v == 1 || v == -1 {
+		if one, ok := singular[unit]; ok {
+			unit = one
+		}
+	}
 	return s + " " + unit
 }
+
+// singular maps plural unit names to their form for exactly one.
+var singular = map[string]string{"cups": "cup"}
 
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
