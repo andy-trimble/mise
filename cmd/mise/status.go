@@ -93,7 +93,9 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 	shortText := func(qs []inventory.Qty) string {
 		var parts []string
 		for _, m := range qs {
-			parts = append(parts, inventory.FormatAmount(m.Amount, units[m.Item])+" more "+inventory.DisplayName(m.Item))
+			amt := inventory.FormatAmount(m.Amount, units[m.Item])
+			name := strings.TrimPrefix(inventory.FormatQty(m, units[m.Item]), amt+" ")
+			parts = append(parts, amt+" more "+name) // "2 more carrots"
 		}
 		return "need " + strings.Join(parts, ", ")
 	}

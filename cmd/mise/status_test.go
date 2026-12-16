@@ -44,7 +44,7 @@ func TestCLI_StatusSketch(t *testing.T) {
 		"beef stock      6 cups    8      ▼ below minimum",
 		"chicken stock   14 cups   8\n",
 		"onion           3\n",
-		"MAKE NEXT\n1. Beef stock — ready to make (uses 2 onion, 2 carrot, 2 celery)",
+		"MAKE NEXT\n1. Beef stock — ready to make (uses 2 onions, 2 carrots, 2 celery)",
 		"2. Demi-glace — ready after step 1 (uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery)",
 	} {
 		if !strings.Contains(out, want) {
@@ -72,13 +72,16 @@ func TestStatusLines(t *testing.T) {
 		want string
 	}{
 		{"ready x2", inventory.Step{Product: "beef-stock", Batches: 2, State: inventory.StepReady, Uses: mp(4)},
-			"Beef stock ×2 — ready to make (uses 4 onion, 4 carrot, 4 celery)"},
+			"Beef stock ×2 — ready to make (uses 4 onions, 4 carrots, 4 celery)"},
 		{"short", inventory.Step{Product: "chicken-stock", Batches: 1, State: inventory.StepShort, Uses: mp(2),
 			Missing: []inventory.Qty{{Item: "carrot", Amount: 1}}},
 			"Chicken stock — short: need 1 more carrot"},
 		{"blocked", inventory.Step{Product: "demi", Batches: 1, State: inventory.StepBlocked,
 			Uses: []inventory.Qty{{Item: "beef-stock", Amount: 8}}, Missing: []inventory.Qty{{Item: "beef-stock", Amount: 4}}},
 			"Demi-glace — make beef stock first: a batch uses 8 cups beef stock, you have 4 cups."},
+		{"short plural", inventory.Step{Product: "chicken-stock", Batches: 1, State: inventory.StepShort, Uses: mp(2),
+			Missing: []inventory.Qty{{Item: "onion", Amount: 2}, {Item: "carrot", Amount: 1}}},
+			"Chicken stock — short: need 2 more onions, 1 more carrot"},
 		{"blocked and short", inventory.Step{Product: "demi", Batches: 1, State: inventory.StepBlocked,
 			Uses:    []inventory.Qty{{Item: "beef-stock", Amount: 8}, {Item: "carrot", Amount: 1}},
 			Missing: []inventory.Qty{{Item: "beef-stock", Amount: 4}, {Item: "carrot", Amount: 1}}},

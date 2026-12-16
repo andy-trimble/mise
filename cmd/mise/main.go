@@ -150,7 +150,7 @@ func (e *env) units() (map[string]string, error) {
 }
 
 func qtyText(q inventory.Qty, units map[string]string) string {
-	return inventory.FormatAmount(q.Amount, units[q.Item]) + " " + inventory.DisplayName(q.Item)
+	return inventory.FormatQty(q, units[q.Item])
 }
 
 func qtyList(qs []inventory.Qty, units map[string]string) string {

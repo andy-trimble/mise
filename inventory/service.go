@@ -41,6 +41,22 @@ func FormatAmount(v float64, unit string) string {
 // singular maps plural unit names to their form for exactly one.
 var singular = map[string]string{"cups": "cup"}
 
+// plural maps counted item names to their plural; names not listed (celery)
+// read the same either way.
+var plural = map[string]string{"onion": "onions", "carrot": "carrots"}
+
+// FormatQty renders an amount of an item, e.g. "8 cups beef stock",
+// "2 onions", "1 carrot", "3 celery".
+func FormatQty(q Qty, unit string) string {
+	name := DisplayName(q.Item)
+	if unit == "" && q.Amount != 1 && q.Amount != -1 {
+		if p, ok := plural[q.Item]; ok {
+			name = p
+		}
+	}
+	return FormatAmount(q.Amount, unit) + " " + name
+}
+
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }
@@ -207,7 +223,7 @@ func (s *Service) Add(ctx context.Context, name string, amount float64) (Result,
 	if amount < 0 {
 		verb, n = "used", -amount
 	}
-	return s.apply(ctx, EntryAdjust, fmt.Sprintf("%s %s %s", verb, FormatAmount(n, it.Unit), DisplayName(name)),
+	return s.apply(ctx, EntryAdjust, fmt.Sprintf("%s %s", verb, FormatQty(Qty{name, n}, it.Unit)),
 		[]Qty{{name, amount}})
 }
 

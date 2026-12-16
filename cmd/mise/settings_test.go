@@ -11,7 +11,7 @@ func TestCLI_Settings(t *testing.T) {
 		t.Errorf("min: %q", out)
 	}
 	c.ok("batch", "set", "beef", "--yield", "16", "--input", "onion=2", "--input", "carrot=2", "--input", "celery=2")
-	want := "beef stock batch: yields 16 cups, uses 2 onion, 2 carrot, 2 celery"
+	want := "beef stock batch: yields 16 cups, uses 2 onions, 2 carrots, 2 celery"
 	if out := c.ok("batch", "show", "beef"); strings.TrimSpace(out) != want {
 		t.Errorf("batch show: %q", out)
 	}

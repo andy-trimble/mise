@@ -247,3 +247,33 @@ func TestFormatAmount(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatQty(t *testing.T) {
+	cases := []struct {
+		q    inventory.Qty
+		unit string
+		want string
+	}{
+		{inventory.Qty{Item: "onion", Amount: 2}, "", "2 onions"},
+		{inventory.Qty{Item: "onion", Amount: 1}, "", "1 onion"},
+		{inventory.Qty{Item: "carrot", Amount: 0.5}, "", "0.5 carrots"},
+		{inventory.Qty{Item: "carrot", Amount: -1}, "", "-1 carrot"},
+		{inventory.Qty{Item: "celery", Amount: 3}, "", "3 celery"},
+		{inventory.Qty{Item: "beef-stock", Amount: 8}, "cups", "8 cups beef stock"},
+		{inventory.Qty{Item: "beef-stock", Amount: 1}, "cups", "1 cup beef stock"},
+	}
+	for _, c := range cases {
+		if got := inventory.FormatQty(c.q, c.unit); got != c.want {
+			t.Errorf("FormatQty(%+v,%q) = %q, want %q", c.q, c.unit, got, c.want)
+		}
+	}
+}
+
+func TestService_AddDescriptionPlural(t *testing.T) {
+	s := newSvc(t)
+	r, err := s.Add(ctx, "carrot", 3)
+	must(t, err)
+	if r.Entry.Description != "added 3 carrots" {
+		t.Fatalf("description %q", r.Entry.Description)
+	}
+}
