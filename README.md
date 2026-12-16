@@ -185,8 +185,18 @@ There's no way back to the old format. If you want a safety copy, make it
 before running the new version:
 
 ```
-cp ~/.local/share/mise/mise.db ~/.local/share/mise/mise.db.bak
+sqlite3 ~/.local/share/mise/mise.db ".backup $HOME/mise-backup.db"
 ```
+
+To put that copy back:
+
+```
+sqlite3 ~/.local/share/mise/mise.db ".restore $HOME/mise-backup.db"
+```
+
+Use these instead of `cp`. The database uses SQLite's WAL mode, so recent
+changes can live in a `mise.db-wal` file next to it. A plain copy of
+`mise.db` can miss them, and copying a file back over it can corrupt it.
 
 The upgrade can't change your demi-glace batch, because it doesn't know your
 recipe. Your old demi-glace batch still lists the espagnole's ingredients,
