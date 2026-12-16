@@ -65,6 +65,11 @@ var migrations = []string{
 	UPDATE items SET seq = 5 WHERE name = 'onion';
 	UPDATE items SET seq = 6 WHERE name = 'carrot';
 	UPDATE items SET seq = 7 WHERE name = 'celery';`,
+
+	// v3: parsley and thyme, tracked as have (1) or out (0). They start out.
+	`INSERT INTO items (name, kind, unit, seq) VALUES
+		('parsley', 'herb', 'bunch', 8),
+		('thyme', 'herb', 'bunch', 9);`,
 }
 
 func migrate(db *sql.DB) error {

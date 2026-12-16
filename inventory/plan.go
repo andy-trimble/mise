@@ -43,8 +43,11 @@ func Plan(items []Item, defs map[string]BatchDef) []Step {
 	min := map[string]float64{}
 	kind := map[string]Kind{}
 	seed := map[string]int{}
-	var products []string
+	var products, herbsOut []string
 	for i, it := range items {
+		if it.Kind == KindHerb && it.OnHand < 0.5 {
+			herbsOut = append(herbsOut, it.Name)
+		}
 		onHand[it.Name] = it.OnHand
 		kind[it.Name] = it.Kind
 		seed[it.Name] = i
@@ -191,6 +194,13 @@ func Plan(items []Item, defs map[string]BatchDef) []Step {
 				}
 				st.Missing = append(st.Missing, Qty{u.Item, u.Amount - sim[u.Item]})
 			}
+		}
+		// Every batch needs every herb; herbs that are out come after vegetables.
+		for _, h := range herbsOut {
+			if st.State == StepReady {
+				st.State = StepShort
+			}
+			st.Missing = append(st.Missing, Qty{h, 1})
 		}
 		if st.State == StepReady && len(st.Leaves) > 0 {
 			st.State = StepReadyBelowMin
