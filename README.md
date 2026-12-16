@@ -33,7 +33,7 @@ mise batch set demi      --yield 32 --input espagnole=8 --input beef=8
 - Stock and espagnole are counted in cups, demi-glace in tablespoons, and vegetables as a count.
 - The chain is beef stock → espagnole → demi-glace, each made on its own day. Each batch lists only what that day's cooking uses: espagnole uses beef stock and vegetables, demi-glace uses espagnole and beef stock.
 - Chicken stock is separate. It only shares the vegetables.
-- To check a batch, run `mise batch show beef`.
+- To check one batch, run `mise batch show beef`. `mise batch list` shows them all.
 
 **2. Set your minimums.**
 

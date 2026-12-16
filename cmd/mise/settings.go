@@ -29,9 +29,14 @@ func cmdMin(e *env, args []string) error {
 
 func cmdBatch(e *env, args []string) error {
 	if len(args) == 0 {
-		return usageErr("batch needs show or set")
+		return usageErr("batch needs list, show or set")
 	}
 	switch args[0] {
+	case "list":
+		if _, err := parse(newFlags("batch list"), args[1:], 0, "no arguments"); err != nil {
+			return err
+		}
+		return listBatches(e)
 	case "show":
 		pos, err := parse(newFlags("batch show"), args[1:], 1, "a product")
 		if err != nil {
@@ -59,7 +64,7 @@ func cmdBatch(e *env, args []string) error {
 		}
 		return showBatch(e, pos[0])
 	}
-	return usageErr("batch needs show or set, not %q", args[0])
+	return usageErr("batch needs list, show or set, not %q", args[0])
 }
 
 func showBatch(e *env, product string) error {
@@ -76,12 +81,44 @@ func showBatch(e *env, product string) error {
 	if err != nil {
 		return err
 	}
-	line := fmt.Sprintf("%s batch: yields %s", inventory.DisplayName(name), inventory.FormatAmount(d.Yield, units[name]))
+	fmt.Fprintln(e.stdout, batchLine(d, units))
+	return nil
+}
+
+// listBatches prints every configured batch, in status-screen order.
+func listBatches(e *env) error {
+	st, err := e.svc.Status(e.ctx)
+	if err != nil {
+		return err
+	}
+	units := map[string]string{}
+	for _, it := range st.Items {
+		units[it.Name] = it.Unit
+	}
+	found := false
+	for _, it := range st.Items {
+		d, ok, err := e.svc.BatchDef(e.ctx, it.Name)
+		if err != nil {
+			return err
+		}
+		if ok {
+			fmt.Fprintln(e.stdout, batchLine(d, units))
+			found = true
+		}
+	}
+	if !found {
+		fmt.Fprintln(e.stdout, "no batches yet — set one with: mise batch set <product> --yield N --input ITEM=N ...")
+	}
+	return nil
+}
+
+// batchLine renders "beef stock batch: yields 16 cups, uses 2 onions, ...".
+func batchLine(d inventory.BatchDef, units map[string]string) string {
+	line := fmt.Sprintf("%s batch: yields %s", inventory.DisplayName(d.Product), inventory.FormatAmount(d.Yield, units[d.Product]))
 	if len(d.Inputs) > 0 {
 		line += ", uses " + qtyList(d.Inputs, units)
 	}
-	fmt.Fprintln(e.stdout, line)
-	return nil
+	return line
 }
 
 func cmdRecipe(e *env, args []string) error {

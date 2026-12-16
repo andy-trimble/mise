@@ -24,7 +24,7 @@ const usage = `usage: mise [--db PATH] <command> [args]
   add <item> <amount>             add to a count (negative = used)
   recipe add <name> --stock beef|chicken [--cups 2] [--demi 1]
   recipe list | recipe remove <name>
-  batch show <product>
+  batch list | batch show <product>
   batch set <product> --yield N --input onion=2 --input carrot=2 ...
   min <item> <amount>             set a minimum
   log [-n 20]                     recent changes
