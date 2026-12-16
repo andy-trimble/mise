@@ -24,7 +24,7 @@ func cmdStatus(e *env, args []string) error {
 	for _, it := range st.Items {
 		if it.Kind == inventory.KindProduct {
 			products = append(products, it)
-			missingMin = missingMin || it.Min == nil
+			missingMin = missingMin || (it.Min == nil && !inventory.MinimumOptional(it.Name))
 		} else {
 			veg = append(veg, it)
 			vegHasMin = vegHasMin || it.Min != nil

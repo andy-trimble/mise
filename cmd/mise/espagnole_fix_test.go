@@ -31,3 +31,16 @@ func TestStatusLines_BlockedOnTwoProducts(t *testing.T) {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}
 }
+
+func TestCLI_NoMinimumHintIgnoresEspagnole(t *testing.T) {
+	c := newCLI(t)
+	if out := c.ok("status"); !strings.Contains(out, "no minimum set") {
+		t.Errorf("fresh DB should show the hint:\n%s", out)
+	}
+	c.ok("min", "beef", "8")
+	c.ok("min", "demi", "4")
+	c.ok("min", "chicken", "8")
+	if out := c.ok("status"); strings.Contains(out, "no minimum set") {
+		t.Errorf("only espagnole lacks a minimum; hint should be gone:\n%s", out)
+	}
+}

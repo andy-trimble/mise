@@ -1,9 +1,10 @@
 # mise
 
 A command-line tool for keeping homemade beef stock, chicken stock and
-demi-glace on hand, including the espagnole made on the way to demi-glace. It tracks how much of each you have against a minimum,
-counts the onions, carrots and celery your batches use, and tells you which
-batch to make next and whether you have the vegetables for it.
+demi-glace on hand, including the espagnole made on the way to demi-glace.
+It tracks how much of each you have against a minimum, counts the onions,
+carrots and celery your batches use, and tells you which batch to make next
+and whether you have the vegetables for it.
 
 ## Install
 
@@ -99,8 +100,6 @@ onion           6
 carrot          6
 celery          6
 
-(— = no minimum set; set one with: mise min <product> <amount>)
-
 MAKE NEXT
 1. Beef stock ×2 — ready to make (uses 4 onions, 4 carrots, 4 celery)
 2. Espagnole — ready after step 1 (uses 8 cups beef stock, 1 onion, 1 carrot, 1 celery)
@@ -113,6 +112,7 @@ MAKE NEXT
 - **"ready, but leaves beef stock at 2 cups, below the minimum of 8"** means you can make it now, but you'll be low on beef stock afterward.
 - **"×2"** means it takes two batches to cover your minimum plus what later steps need. Above, beef stock covers its own minimum, the espagnole and the demi-glace.
 - **"batch recipe not set"** means you need to run `mise batch set` for that product.
+- **"—" in the MIN column** means no minimum is set. That's expected for espagnole. If a stock or demi-glace shows "—", status adds a reminder to set one.
 
 ## Good to know
 
@@ -124,10 +124,23 @@ MAKE NEXT
 
 ## Upgrading from before espagnole was tracked
 
-Opening an existing database adds espagnole automatically (starting at 0)
-and keeps everything else. Your old demi-glace batch still lists the
-espagnole's ingredients, so set it again with the new, shorter list, and
-add an espagnole batch:
+The first time you run any `mise` command with the new version, it upgrades
+your database automatically:
+
+- It adds espagnole at 0 cups with no minimum.
+- It lists the beef chain together: beef stock, espagnole, demi-glace, then chicken stock.
+- It leaves everything else as it was: amounts, minimums, batches, recipes and history. `undo` still works on changes made before the upgrade.
+
+There's no way back to the old format. If you want a safety copy, make it
+before running the new version:
+
+```
+cp ~/.local/share/mise/mise.db ~/.local/share/mise/mise.db.bak
+```
+
+The upgrade can't change your demi-glace batch, because it doesn't know your
+recipe. Your old demi-glace batch still lists the espagnole's ingredients,
+so set it again with the new, shorter list, and add an espagnole batch:
 
 ```
 mise batch set espagnole --yield 12 --input beef=8 --input onion=1 --input carrot=1 --input celery=1
@@ -146,8 +159,19 @@ go vet ./...
 | `inventory/` | Types, the "make next" planner (`plan.go`) and `Service`, the entry point for any front end. No SQL and no CLI code. |
 | `inventory/sqlite/` | The SQLite store (pure Go, no cgo), schema migrations, and the change log with undo. |
 | `cmd/mise/` | The command-line interface: argument parsing and output only. |
-| `docs/superpowers/` | The design doc and implementation plan. |
+| `docs/superpowers/specs/` | Design docs: the original tool, and the espagnole change. |
+| `docs/superpowers/plans/` | The implementation plan for each. |
 
 The bookkeeping is kept out of the CLI so a web app can use
 `inventory.Service` later. The database uses WAL mode and immediate
 transactions, so a CLI and a server can share the file safely.
+
+### Changing the database schema
+
+The schema version lives in SQLite's `PRAGMA user_version`. The `migrations`
+list in `inventory/sqlite/schema.go` holds one entry per version: entry *i*
+moves a database from version *i* to *i+1*.
+
+- **Opening a database** applies any missing entries in order. Each one runs in its own immediate transaction, which re-reads the version first, so two programs opening an old file at once can't both apply it.
+- **To change the schema,** append a new entry. Never edit an existing one, because databases already past it won't run it again.
+- **Test the upgrade from real data.** Add a test like `TestStore_MigratesV1` in `inventory/sqlite/migrate_test.go`: build the previous version by hand, fill it with data, open it with `Open`, and check nothing was lost.

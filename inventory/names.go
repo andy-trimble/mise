@@ -33,3 +33,7 @@ func DisplayName(item string) string {
 	}
 	return item
 }
+
+// MinimumOptional reports whether a product is an in-between step that needs no
+// minimum of its own: it is suggested only when something made from it is.
+func MinimumOptional(item string) bool { return item == "espagnole" }
