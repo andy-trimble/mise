@@ -1,5 +1,7 @@
 # mise
 
+[![test](https://github.com/andy-trimble/mise/actions/workflows/test.yml/badge.svg)](https://github.com/andy-trimble/mise/actions/workflows/test.yml)
+
 A command-line tool for keeping homemade beef stock, chicken stock and
 demi-glace on hand, including the espagnole made on the way to demi-glace.
 It tracks how much of each you have against a minimum, counts the onions,
@@ -175,6 +177,10 @@ mise batch set demi --yield 32 --input espagnole=8 --input beef=8
 go test ./...
 go vet ./...
 ```
+
+GitHub Actions runs `gofmt`, `go vet` and `go test -race` on Linux and macOS
+for every push to `main` and every pull request
+(`.github/workflows/test.yml`).
 
 | Path | What's there |
 |---|---|
