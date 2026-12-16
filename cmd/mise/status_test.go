@@ -33,6 +33,8 @@ func sketch(t *testing.T) *cli {
 	c.ok("min", "beef", "8")
 	c.ok("min", "chicken", "8")
 	c.ok("min", "demi", "4")
+	c.ok("have", "parsley")
+	c.ok("have", "thyme")
 	return c
 }
 
@@ -122,6 +124,8 @@ func TestCLI_StatusEspagnoleChain(t *testing.T) {
 	c.ok("min", "beef", "8")
 	c.ok("min", "demi", "4")
 	c.ok("min", "chicken", "8")
+	c.ok("have", "parsley")
+	c.ok("have", "thyme")
 	out := c.ok("status")
 	for _, want := range []string{
 		"beef stock      6 cups    8      ▼ below minimum\nespagnole       0 cups    —\ndemi-glace",

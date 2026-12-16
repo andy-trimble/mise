@@ -20,7 +20,7 @@ func cmdShopping(e *env, args []string) error {
 	}
 	list := inventory.Shopping(st.Items, st.Steps)
 	if len(list) == 0 {
-		fmt.Fprintln(e.stdout, "Nothing to buy — you have the vegetables for everything on the make-next list.")
+		fmt.Fprintln(e.stdout, "Nothing to buy for the make-next list.")
 	} else {
 		fmt.Fprintln(e.stdout, "To make everything on the make-next list, buy:")
 		for _, p := range list {

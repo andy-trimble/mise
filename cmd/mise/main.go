@@ -18,11 +18,12 @@ import (
 const usage = `usage: mise [--db PATH] <command> [args]
 
   status                          what's on hand, what to make next
-  shopping                        vegetables to buy for everything on the make-next list
+  shopping                        vegetables and herbs to buy for everything on the make-next list
   made <product> [--yield N]      record a batch (adds yield, deducts inputs)
   cooked <recipe>                 record cooking a recipe (deducts its uses)
   set <item> <amount>             correct a count
   add <item> <amount>             add to a count (negative = used)
+  have <herb> | out <herb>        bought a bunch / used it up
   recipe add <name> --stock beef|chicken [--cups 2] [--demi 1]
   recipe list | recipe remove <name>
   batch list | batch show <product>
@@ -32,6 +33,7 @@ const usage = `usage: mise [--db PATH] <command> [args]
   undo                            reverse the most recent change
 
 Products: beef, espagnole, demi, chicken. Vegetables: onion, carrot, celery.
+Herbs: parsley, thyme.
 Database: --db, else $MISE_DB, else ~/.local/share/mise/mise.db
 `
 
@@ -48,6 +50,8 @@ type command func(e *env, args []string) error
 var commands = map[string]command{
 	"status":   cmdStatus,
 	"shopping": cmdShopping,
+	"have":     cmdHave,
+	"out":      cmdOut,
 	"made":     cmdMade,
 	"cooked":   cmdCooked,
 	"set":      cmdSet,

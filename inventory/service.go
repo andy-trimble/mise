@@ -166,7 +166,57 @@ func (s *Service) Made(ctx context.Context, product string, yield *float64) (Res
 	for _, in := range d.Inputs {
 		deltas = append(deltas, Qty{in.Item, -in.Amount})
 	}
-	return s.apply(ctx, EntryBatch, fmt.Sprintf("made %s (%s)", DisplayName(product), FormatAmount(y, it.Unit)), deltas)
+	r, err := s.apply(ctx, EntryBatch, fmt.Sprintf("made %s (%s)", DisplayName(product), FormatAmount(y, it.Unit)), deltas)
+	if err != nil {
+		return r, err
+	}
+	_, list, err := s.items(ctx)
+	if err != nil {
+		return r, err
+	}
+	for _, h := range list {
+		if h.Kind == KindHerb && h.OnHand < 0.5 {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("you're marked out of %s — if you have some, run: mise have %s", h.Name, h.Name))
+		}
+	}
+	return r, nil
+}
+
+func herbErr(name string) error {
+	return invalid("%s is tracked as have or out — use: mise have %s or mise out %s", name, name, name)
+}
+
+// Have marks an herb as on hand.
+func (s *Service) Have(ctx context.Context, herb string) (Result, error) {
+	return s.setHerb(ctx, herb, true)
+}
+
+// Out marks an herb as used up.
+func (s *Service) Out(ctx context.Context, herb string) (Result, error) {
+	return s.setHerb(ctx, herb, false)
+}
+
+func (s *Service) setHerb(ctx context.Context, herb string, have bool) (Result, error) {
+	herb = ResolveName(herb)
+	it, err := s.item(ctx, herb)
+	if err != nil {
+		return Result{}, err
+	}
+	if it.Kind != KindHerb {
+		return Result{}, invalid("%s isn't an herb — use: mise set %s <amount>", DisplayName(herb), herb)
+	}
+	amount, desc := 0.0, "out of "+herb
+	if have {
+		amount, desc = 1, "have "+herb
+	}
+	if (it.OnHand >= 0.5) == have {
+		return Result{Entry: LogEntry{Description: "already " + desc}}, nil
+	}
+	e, err := s.Store.SetTo(ctx, herb, amount, desc)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Entry: e}, nil
 }
 
 func normRecipe(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
@@ -202,6 +252,9 @@ func (s *Service) Set(ctx context.Context, name string, amount float64) (Result,
 	if err != nil {
 		return Result{}, err
 	}
+	if it.Kind == KindHerb {
+		return Result{}, herbErr(name)
+	}
 	e, err := s.Store.SetTo(ctx, name, amount, fmt.Sprintf("set %s to %s", DisplayName(name), FormatAmount(amount, it.Unit)))
 	if err != nil {
 		return Result{}, err
@@ -218,6 +271,9 @@ func (s *Service) Add(ctx context.Context, name string, amount float64) (Result,
 	it, err := s.item(ctx, name)
 	if err != nil {
 		return Result{}, err
+	}
+	if it.Kind == KindHerb {
+		return Result{}, herbErr(name)
 	}
 	verb, n := "added", amount
 	if amount < 0 {
@@ -240,8 +296,12 @@ func (s *Service) SetMin(ctx context.Context, name string, min float64) error {
 	if min < 0 {
 		return invalid("minimum can't be negative")
 	}
-	if _, err := s.item(ctx, name); err != nil {
+	it, err := s.item(ctx, name)
+	if err != nil {
 		return err
+	}
+	if it.Kind == KindHerb {
+		return herbErr(name)
 	}
 	return s.Store.SetMin(ctx, name, &min)
 }
@@ -278,6 +338,9 @@ func (s *Service) SetBatchDef(ctx context.Context, d BatchDef) error {
 	seen := map[string]bool{}
 	for _, in := range d.Inputs {
 		in.Item = ResolveName(in.Item)
+		if m[in.Item].Kind == KindHerb {
+			return invalid("every batch uses parsley and thyme automatically; don't list %s", in.Item)
+		}
 		if seen[in.Item] {
 			return invalid("%s is listed more than once", in.Item)
 		}

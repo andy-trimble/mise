@@ -47,7 +47,7 @@ func TestStore_MigratesV1(t *testing.T) {
 	for _, it := range items {
 		names = append(names, it.Name)
 	}
-	want := []string{"beef-stock", "espagnole", "demi", "chicken-stock", "onion", "carrot", "celery"}
+	want := []string{"beef-stock", "espagnole", "demi", "chicken-stock", "onion", "carrot", "celery", "parsley", "thyme"}
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("order %v", names)
 	}
@@ -68,5 +68,47 @@ func TestStore_MigratesV1(t *testing.T) {
 	log, _ := s.Log(ctx, 10)
 	if len(log) != 1 || log[0].Description != "set beef stock to 6" {
 		t.Errorf("log: %+v", log)
+	}
+}
+
+func TestStore_MigratesV2(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v2.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		migrations[0], migrations[1], `PRAGMA user_version = 2`,
+		`UPDATE items SET on_hand = 3 WHERE name = 'espagnole'`,
+		`UPDATE items SET on_hand = 1 WHERE name = 'onion'`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	db.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	items, _ := s.Items(ctx)
+	var names []string
+	m := map[string]inventory.Item{}
+	for _, it := range items {
+		names = append(names, it.Name)
+		m[it.Name] = it
+	}
+	want := []string{"beef-stock", "espagnole", "demi", "chicken-stock", "onion", "carrot", "celery", "parsley", "thyme"}
+	if !reflect.DeepEqual(names, want) {
+		t.Fatalf("order %v", names)
+	}
+	if m["espagnole"].OnHand != 3 || m["onion"].OnHand != 1 {
+		t.Errorf("data changed: %+v %+v", m["espagnole"], m["onion"])
+	}
+	for _, h := range []string{"parsley", "thyme"} {
+		if it := m[h]; it.Kind != inventory.KindHerb || it.Unit != "bunch" || it.OnHand != 0 || it.Min != nil {
+			t.Errorf("%s: %+v", h, it)
+		}
 	}
 }

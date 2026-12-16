@@ -42,5 +42,14 @@ func Shopping(items []Item, steps []Step) []Purchase {
 		}
 		out = append(out, Purchase{Item: it.Name, Need: need, Buy: buy})
 	}
+	counted := false
+	for _, s := range steps {
+		counted = counted || s.State != StepNoBatchDef
+	}
+	for _, it := range items {
+		if counted && it.Kind == KindHerb && it.OnHand < 0.5 {
+			out = append(out, Purchase{Item: it.Name, Need: 1, Buy: 1})
+		}
+	}
 	return out
 }

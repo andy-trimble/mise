@@ -19,13 +19,16 @@ func cmdStatus(e *env, args []string) error {
 		return err
 	}
 	var b strings.Builder
-	var products, veg []inventory.Item
+	var products, veg, herbs []inventory.Item
 	vegHasMin, missingMin := false, false
 	for _, it := range st.Items {
-		if it.Kind == inventory.KindProduct {
+		switch it.Kind {
+		case inventory.KindProduct:
 			products = append(products, it)
 			missingMin = missingMin || (it.Min == nil && !inventory.MinimumOptional(it.Name))
-		} else {
+		case inventory.KindHerb:
+			herbs = append(herbs, it)
+		default:
 			veg = append(veg, it)
 			vegHasMin = vegHasMin || it.Min != nil
 		}
@@ -44,6 +47,17 @@ func cmdStatus(e *env, args []string) error {
 		itemRow(&b, it, vegHasMin)
 	}
 	b.WriteString("\n")
+	if len(herbs) > 0 {
+		row(&b, "HERBS", "", "", "")
+		for _, it := range herbs {
+			state := "out"
+			if it.OnHand >= 0.5 {
+				state = "have"
+			}
+			row(&b, it.Name, state, "", "")
+		}
+		b.WriteString("\n")
+	}
 	if missingMin {
 		b.WriteString("(— = no minimum set; set one with: mise min <product> <amount>)\n\n")
 	}
@@ -115,6 +129,10 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 	shortText := func(qs []inventory.Qty) string {
 		var parts []string
 		for _, m := range qs {
+			if kinds[m.Item] == inventory.KindHerb {
+				parts = append(parts, m.Item) // "thyme"
+				continue
+			}
 			amt := inventory.FormatAmount(m.Amount, units[m.Item])
 			name := strings.TrimPrefix(inventory.FormatQty(m, units[m.Item]), amt+" ")
 			parts = append(parts, amt+" more "+name) // "2 more carrots"

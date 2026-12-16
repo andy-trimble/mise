@@ -13,6 +13,7 @@ type Kind string
 const (
 	KindProduct    Kind = "product"
 	KindIngredient Kind = "ingredient"
+	KindHerb       Kind = "herb" // have (OnHand 1) or out (OnHand 0); every batch needs each herb
 )
 
 // Item is something tracked on hand. Unit "" means a plain count.
