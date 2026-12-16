@@ -86,8 +86,16 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 	s := steps[i]
 	units := map[string]string{}
 	mins := map[string]*float64{}
+	kinds := map[string]inventory.Kind{}
 	for _, it := range items {
-		units[it.Name], mins[it.Name] = it.Unit, it.Min
+		units[it.Name], mins[it.Name], kinds[it.Name] = it.Unit, it.Min, it.Kind
+	}
+	shortText := func(qs []inventory.Qty) string {
+		var parts []string
+		for _, m := range qs {
+			parts = append(parts, inventory.FormatAmount(m.Amount, units[m.Item])+" more "+inventory.DisplayName(m.Item))
+		}
+		return "need " + strings.Join(parts, ", ")
 	}
 	head := capitalize(inventory.DisplayName(s.Product))
 	if s.Batches > 1 {
@@ -120,14 +128,15 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 		}
 		return fmt.Sprintf("%s — ready, but leaves %s", head, strings.Join(parts, "; "))
 	case inventory.StepShort:
-		var parts []string
-		for _, m := range s.Missing {
-			parts = append(parts, inventory.FormatAmount(m.Amount, units[m.Item])+" more "+inventory.DisplayName(m.Item))
-		}
-		return fmt.Sprintf("%s — short: need %s", head, strings.Join(parts, ", "))
+		return fmt.Sprintf("%s — short: %s", head, shortText(s.Missing))
 	case inventory.StepBlocked:
 		var parts []string
+		var veg []inventory.Qty
 		for _, m := range s.Missing {
+			if kinds[m.Item] != inventory.KindProduct {
+				veg = append(veg, m)
+				continue
+			}
 			need := 0.0
 			for _, u := range s.Uses {
 				if u.Item == m.Item {
@@ -141,6 +150,9 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 			parts = append(parts, fmt.Sprintf("make %s first: %s %s, you have %s.",
 				inventory.DisplayName(m.Item), batch, qtyText(inventory.Qty{Item: m.Item, Amount: need}, units),
 				inventory.FormatAmount(need-m.Amount, units[m.Item])))
+		}
+		if len(veg) > 0 {
+			parts = append(parts, "Also short: "+shortText(veg))
 		}
 		return fmt.Sprintf("%s — %s", head, strings.Join(parts, " "))
 	case inventory.StepNoBatchDef:

@@ -195,3 +195,12 @@ func TestPlan_DoesNotMutateInputs(t *testing.T) {
 		t.Fatal("Plan mutated items")
 	}
 }
+
+func TestPlan_BlockedAlsoListsMissingVegetables(t *testing.T) {
+	x := demiNoOnion(fixture()).set("beef-stock", 4, f(8)).set("demi", 3, f(4)).set("chicken-stock", 8, f(8)).veg(0, 0, 3)
+	s := x.plan()
+	want := []Qty{{"beef-stock", 4}, {"carrot", 1}}
+	if len(s) != 2 || s[1].State != StepBlocked || !reflect.DeepEqual(s[1].Missing, want) {
+		t.Fatalf("got %+v", s)
+	}
+}

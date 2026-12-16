@@ -22,7 +22,7 @@ type Step struct {
 	Batches int
 	State   StepState
 	Uses    []Qty    // total inputs for all Batches, in BatchDef.Inputs order
-	Missing []Qty    // Short: ingredient shortfalls; Blocked: product-input shortfall
+	Missing []Qty    // Short: ingredient shortfalls; Blocked: product-input shortfalls, then any ingredient shortfalls
 	After   []string // products made by earlier steps this step relies on
 	Leaves  []Qty    // ReadyBelowMin: input products and their amount after this step
 }
@@ -179,12 +179,13 @@ func Plan(items []Item, defs map[string]BatchDef) []Step {
 				st.Leaves = append(st.Leaves, Qty{u.Item, left})
 			}
 		}
-		if st.State == StepReady {
-			for _, u := range st.Uses {
-				if kind[u.Item] != KindProduct && sim[u.Item] < u.Amount-eps {
+		// Check vegetables even when blocked, so the user sees everything missing.
+		for _, u := range st.Uses {
+			if kind[u.Item] != KindProduct && sim[u.Item] < u.Amount-eps {
+				if st.State == StepReady {
 					st.State = StepShort
-					st.Missing = append(st.Missing, Qty{u.Item, u.Amount - sim[u.Item]})
 				}
+				st.Missing = append(st.Missing, Qty{u.Item, u.Amount - sim[u.Item]})
 			}
 		}
 		if st.State == StepReady && len(st.Leaves) > 0 {
