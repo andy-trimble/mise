@@ -1,0 +1,139 @@
+package main
+
+import (
+	"fmt"
+
+	"mise/inventory"
+)
+
+func cmdMin(e *env, args []string) error {
+	pos, err := parse(newFlags("min"), args, 2, "an item and an amount")
+	if err != nil {
+		return err
+	}
+	n, err := parseAmount(pos[1])
+	if err != nil {
+		return err
+	}
+	if err := e.svc.SetMin(e.ctx, pos[0], n); err != nil {
+		return err
+	}
+	units, err := e.units()
+	if err != nil {
+		return err
+	}
+	name := inventory.ResolveName(pos[0])
+	fmt.Fprintf(e.stdout, "%s minimum: %s\n", inventory.DisplayName(name), inventory.FormatAmount(n, units[name]))
+	return nil
+}
+
+func cmdBatch(e *env, args []string) error {
+	if len(args) == 0 {
+		return usageErr("batch needs show or set")
+	}
+	switch args[0] {
+	case "show":
+		pos, err := parse(newFlags("batch show"), args[1:], 1, "a product")
+		if err != nil {
+			return err
+		}
+		return showBatch(e, pos[0])
+	case "set":
+		fs := newFlags("batch set")
+		yield := fs.Float64("yield", 0, "")
+		var inputs inputsFlag
+		fs.Var(&inputs, "input", "")
+		pos, err := parse(fs, args[1:], 1, "a product")
+		if err != nil {
+			return err
+		}
+		if err := e.svc.SetBatchDef(e.ctx, inventory.BatchDef{Product: pos[0], Yield: *yield, Inputs: inputs}); err != nil {
+			return err
+		}
+		return showBatch(e, pos[0])
+	}
+	return usageErr("batch needs show or set, not %q", args[0])
+}
+
+func showBatch(e *env, product string) error {
+	name := inventory.ResolveName(product)
+	d, ok, err := e.svc.BatchDef(e.ctx, name)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		fmt.Fprintf(e.stdout, "no batch recipe set for %s\n", inventory.DisplayName(name))
+		return nil
+	}
+	units, err := e.units()
+	if err != nil {
+		return err
+	}
+	line := fmt.Sprintf("%s batch: yields %s", inventory.DisplayName(name), inventory.FormatAmount(d.Yield, units[name]))
+	if len(d.Inputs) > 0 {
+		line += ", uses " + qtyList(d.Inputs, units)
+	}
+	fmt.Fprintln(e.stdout, line)
+	return nil
+}
+
+func cmdRecipe(e *env, args []string) error {
+	if len(args) == 0 {
+		return usageErr("recipe needs add, list or remove")
+	}
+	switch args[0] {
+	case "add":
+		fs := newFlags("recipe add")
+		stock := fs.String("stock", "", "")
+		cups := fs.Float64("cups", 2, "")
+		demi := fs.Float64("demi", 1, "")
+		pos, err := parse(fs, args[1:], 1, "a recipe name (quote it if it has spaces)")
+		if err != nil {
+			return err
+		}
+		if *stock == "" {
+			return usageErr("recipe add needs --stock beef or --stock chicken")
+		}
+		r, err := e.svc.AddRecipe(e.ctx, pos[0], *stock, *cups, *demi)
+		if err != nil {
+			return err
+		}
+		units, err := e.units()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(e.stdout, "added %s: %s\n", r.Name, qtyList(r.Uses, units))
+		return nil
+	case "list":
+		if _, err := parse(newFlags("recipe list"), args[1:], 0, "no arguments"); err != nil {
+			return err
+		}
+		rs, err := e.svc.Recipes(e.ctx)
+		if err != nil {
+			return err
+		}
+		if len(rs) == 0 {
+			fmt.Fprintln(e.stdout, "no recipes yet — add one with: mise recipe add <name> --stock beef|chicken")
+			return nil
+		}
+		units, err := e.units()
+		if err != nil {
+			return err
+		}
+		for _, r := range rs {
+			fmt.Fprintf(e.stdout, "%s: %s\n", r.Name, qtyList(r.Uses, units))
+		}
+		return nil
+	case "remove":
+		pos, err := parse(newFlags("recipe remove"), args[1:], 1, "a recipe name")
+		if err != nil {
+			return err
+		}
+		if err := e.svc.RemoveRecipe(e.ctx, pos[0]); err != nil {
+			return err
+		}
+		fmt.Fprintf(e.stdout, "removed %s\n", inventory.ResolveName(pos[0]))
+		return nil
+	}
+	return usageErr("recipe needs add, list or remove, not %q", args[0])
+}

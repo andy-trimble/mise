@@ -1,0 +1,155 @@
+// Command mise tracks beef stock, chicken stock, demi-glace and mirepoix
+// vegetables, and says which batch to make next.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"mise/inventory"
+	"mise/inventory/sqlite"
+)
+
+const usage = `usage: mise [--db PATH] <command> [args]
+
+  status                          what's on hand, what to make next
+  made <product> [--yield N]      record a batch (adds yield, deducts inputs)
+  cooked <recipe>                 record cooking a recipe (deducts its uses)
+  set <item> <amount>             correct a count
+  add <item> <amount>             add to a count (negative = used)
+  recipe add <name> --stock beef|chicken [--cups 2] [--demi 1]
+  recipe list | recipe remove <name>
+  batch show <product>
+  batch set <product> --yield N --input onion=2 --input carrot=2 ...
+  min <item> <amount>             set a minimum
+  log [-n 20]                     recent changes
+  undo                            reverse the most recent change
+
+Products: beef, chicken, demi. Vegetables: onion, carrot, celery.
+Database: --db, else $MISE_DB, else ~/.local/share/mise/mise.db
+`
+
+// env is what each command gets.
+type env struct {
+	ctx    context.Context
+	svc    *inventory.Service
+	stdout io.Writer
+	stderr io.Writer
+}
+
+type command func(e *env, args []string) error
+
+var commands = map[string]command{
+	"min":    cmdMin,
+	"batch":  cmdBatch,
+	"recipe": cmdRecipe,
+}
+
+// errUsage marks bad command-line usage (exit 2).
+var errUsage = errors.New("usage")
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
+}
+
+func run(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	fs := flag.NewFlagSet("mise", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dbFlag := fs.String("db", "", "database path")
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 || rest[0] == "help" || rest[0] == "-h" || rest[0] == "--help" {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	cmd, ok := commands[rest[0]]
+	if !ok {
+		fmt.Fprintf(stderr, "mise: unknown command %q\n\n%s", rest[0], usage)
+		return 2
+	}
+	path, err := dbPath(*dbFlag, getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "mise: %v\n", err)
+		return 1
+	}
+	st, err := sqlite.Open(path)
+	if err != nil {
+		fmt.Fprintf(stderr, "mise: opening %s: %v\n", path, err)
+		return 1
+	}
+	defer st.Close()
+	e := &env{ctx: context.Background(), svc: &inventory.Service{Store: st}, stdout: stdout, stderr: stderr}
+	if err := cmd(e, rest[1:]); err != nil {
+		if errors.Is(err, errUsage) {
+			fmt.Fprintf(stderr, "mise: %s (run 'mise help' for usage)\n", strings.TrimPrefix(err.Error(), "usage: "))
+			return 2
+		}
+		fmt.Fprintf(stderr, "mise: %s\n", errText(err))
+		return 1
+	}
+	return 0
+}
+
+// errText drops the sentinel prefix ("not found: ", "invalid: ") from domain errors.
+func errText(err error) string {
+	s := err.Error()
+	for _, p := range []string{inventory.ErrNotFound.Error() + ": ", inventory.ErrInvalid.Error() + ": "} {
+		s = strings.TrimPrefix(s, p)
+	}
+	return s
+}
+
+func usageErr(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", errUsage, fmt.Sprintf(format, a...))
+}
+
+func newFlags(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	return fs
+}
+
+// parse parses fs over args and requires exactly n positional args.
+func parse(fs *flag.FlagSet, args []string, n int, what string) ([]string, error) {
+	pos, err := parseInterspersed(fs, args)
+	if err != nil {
+		return nil, usageErr("%s: %v", fs.Name(), err)
+	}
+	if len(pos) != n {
+		return nil, usageErr("%s needs %s", fs.Name(), what)
+	}
+	return pos, nil
+}
+
+// units maps item name to unit, for formatting.
+func (e *env) units() (map[string]string, error) {
+	st, err := e.svc.Status(e.ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]string{}
+	for _, it := range st.Items {
+		m[it.Name] = it.Unit
+	}
+	return m, nil
+}
+
+func qtyText(q inventory.Qty, units map[string]string) string {
+	return inventory.FormatAmount(q.Amount, units[q.Item]) + " " + inventory.DisplayName(q.Item)
+}
+
+func qtyList(qs []inventory.Qty, units map[string]string) string {
+	parts := make([]string, len(qs))
+	for i, q := range qs {
+		parts[i] = qtyText(q, units)
+	}
+	return strings.Join(parts, ", ")
+}
