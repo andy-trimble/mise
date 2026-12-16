@@ -1,5 +1,5 @@
-// Command mise tracks beef stock, chicken stock, demi-glace and mirepoix
-// vegetables, and says which batch to make next.
+// Command mise tracks beef stock, espagnole, demi-glace, chicken stock and
+// mirepoix vegetables, and says which batch to make next.
 package main
 
 import (
@@ -30,7 +30,7 @@ const usage = `usage: mise [--db PATH] <command> [args]
   log [-n 20]                     recent changes
   undo                            reverse the most recent change
 
-Products: beef, chicken, demi. Vegetables: onion, carrot, celery.
+Products: beef, espagnole, demi, chicken. Vegetables: onion, carrot, celery.
 Database: --db, else $MISE_DB, else ~/.local/share/mise/mise.db
 `
 

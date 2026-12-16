@@ -288,3 +288,15 @@ func TestPlan_InputWithoutBatchDefGetsStep(t *testing.T) {
 		t.Errorf("step 1: %+v", s[1])
 	}
 }
+
+// An old-style demi-glace batch (beef stock + vegetables, no espagnole) plans
+// exactly as before the espagnole change and never suggests espagnole.
+func TestPlan_OldStyleDemiNeverSuggestsEspagnole(t *testing.T) {
+	c := chainState()
+	c.defs["demi"] = BatchDef{Product: "demi", Yield: 32, Inputs: []Qty{{"beef-stock", 8}, {"onion", 1}, {"carrot", 1}, {"celery", 1}}}
+	s := c.plan()
+	if len(s) != 2 || s[0].Product != "beef-stock" || s[0].Batches != 1 || s[0].State != StepReady ||
+		s[1].Product != "demi" || s[1].State != StepReady || !reflect.DeepEqual(s[1].After, []string{"beef-stock"}) {
+		t.Fatalf("got %+v", s)
+	}
+}

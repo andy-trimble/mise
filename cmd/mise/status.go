@@ -87,7 +87,15 @@ func stepNumbers(nums []int) string {
 	if len(strs) == 1 {
 		return "step " + strs[0]
 	}
-	return "steps " + strings.Join(strs[:len(strs)-1], ", ") + " and " + strs[len(strs)-1]
+	return "steps " + joinAnd(strs)
+}
+
+// joinAnd renders "a", "a and b" or "a, b and c".
+func joinAnd(strs []string) string {
+	if len(strs) <= 1 {
+		return strings.Join(strs, "")
+	}
+	return strings.Join(strs[:len(strs)-1], ", ") + " and " + strs[len(strs)-1]
 }
 
 func capitalize(s string) string {
@@ -146,7 +154,7 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 	case inventory.StepShort:
 		return fmt.Sprintf("%s — short: %s", head, shortText(s.Missing))
 	case inventory.StepBlocked:
-		var parts []string
+		var names, uses, haves []string
 		var veg []inventory.Qty
 		for _, m := range s.Missing {
 			if kinds[m.Item] != inventory.KindProduct {
@@ -159,18 +167,28 @@ func stepLine(steps []inventory.Step, i int, items []inventory.Item) string {
 					need = u.Amount
 				}
 			}
-			batch := "a batch uses"
-			if s.Batches > 1 {
-				batch = fmt.Sprintf("%d batches use", s.Batches)
+			names = append(names, inventory.DisplayName(m.Item))
+			uses = append(uses, qtyText(inventory.Qty{Item: m.Item, Amount: need}, units))
+			haves = append(haves, inventory.FormatAmount(need-m.Amount, units[m.Item]))
+		}
+		batch := "a batch uses"
+		if s.Batches > 1 {
+			batch = fmt.Sprintf("%d batches use", s.Batches)
+		}
+		var line string
+		if len(names) == 1 { // "a batch uses 8 cups beef stock, you have 4 cups."
+			line = fmt.Sprintf("make %s first: %s %s, you have %s.", names[0], batch, uses[0], haves[0])
+		} else { // "a batch uses 8 cups espagnole (you have 0 cups) and 8 cups beef stock (you have 6 cups)."
+			parts := make([]string, len(uses))
+			for i := range uses {
+				parts[i] = fmt.Sprintf("%s (you have %s)", uses[i], haves[i])
 			}
-			parts = append(parts, fmt.Sprintf("make %s first: %s %s, you have %s.",
-				inventory.DisplayName(m.Item), batch, qtyText(inventory.Qty{Item: m.Item, Amount: need}, units),
-				inventory.FormatAmount(need-m.Amount, units[m.Item])))
+			line = fmt.Sprintf("make %s first: %s %s.", joinAnd(names), batch, joinAnd(parts))
 		}
 		if len(veg) > 0 {
-			parts = append(parts, "Also short: "+shortText(veg))
+			line += " Also short: " + shortText(veg)
 		}
-		return fmt.Sprintf("%s — %s", head, strings.Join(parts, " "))
+		return fmt.Sprintf("%s — %s", head, line)
 	case inventory.StepNoBatchDef:
 		return fmt.Sprintf("%s — batch recipe not set — run: mise batch set %s --yield N --input onion=N ...", head, s.Product)
 	}

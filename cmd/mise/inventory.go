@@ -19,7 +19,7 @@ func printResult(e *env, r inventory.Result) error {
 func cmdMade(e *env, args []string) error {
 	fs := newFlags("made")
 	yield := fs.String("yield", "", "")
-	pos, err := parse(fs, args, 1, "a product (beef, chicken or demi)")
+	pos, err := parse(fs, args, 1, "a product (beef, espagnole, demi or chicken)")
 	if err != nil {
 		return err
 	}
