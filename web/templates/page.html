@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f2e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)">
+<title>mise</title>
+<link rel="icon" href="{{.Icon}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{.CSS}}">
+</head>
+<body>
+<main>
+
+<header class="top">
+  <p class="brand">mise <span>en place</span></p>
+  <h1>{{.Summary}}</h1>
+</header>
+
+{{with .Flash}}
+<div class="flash flash-{{.Kind}}" role="status">
+  <div>{{range .Lines}}<p>{{.}}</p>{{end}}</div>
+  <a class="flash-close" href="/" aria-label="Dismiss">×</a>
+</div>
+{{end}}
+
+{{if .Steps}}
+<section>
+  <h2>Make next</h2>
+  <ol class="steps">
+  {{range .Steps}}
+    <li class="card step tone-{{.Tone}}">
+      <div class="step-head">
+        <span class="num">{{.Num}}</span>
+        <span class="name">{{.Name}}</span>
+        <span class="badge"><span aria-hidden="true">{{.Mark}}</span> {{.State}}</span>
+      </div>
+      {{if .Detail}}<p class="detail">{{.Detail}}</p>{{end}}
+      {{if .CanMake}}
+      <form method="post" action="/made" class="made">
+        <input type="hidden" name="product" value="{{.Product}}">
+        <button class="primary">Made a batch</button>
+        <details>
+          <summary>Different yield?</summary>
+          <label>Got <input name="yield" inputmode="decimal" autocomplete="off" placeholder="{{.Yield}}"> {{.Unit}}</label>
+        </details>
+      </form>
+      {{end}}
+    </li>
+  {{end}}
+  </ol>
+</section>
+{{end}}
+
+<section>
+  <h2>Shopping</h2>
+  <div class="card pad">
+    {{if .Buy}}
+    <ul class="buy">{{range .Buy}}<li>{{.}}</li>{{end}}</ul>
+    {{else}}
+    <p class="muted">Nothing to buy for the make-next list.</p>
+    {{end}}
+    {{range .NotCounted}}<p class="muted small">Not counted: {{.}} (batch recipe not set).</p>{{end}}
+  </div>
+</section>
+
+<section>
+  <h2>On hand</h2>
+  <div class="card list">{{range .Products}}{{template "row" .}}{{end}}</div>
+  <h3>Vegetables</h3>
+  <div class="card list">{{range .Veg}}{{template "row" .}}{{end}}</div>
+  {{if .Herbs}}
+  <h3>Herbs</h3>
+  <div class="card list">
+  {{range .Herbs}}
+    <form method="post" action="/herb" class="row">
+      <input type="hidden" name="herb" value="{{.Name}}">
+      <span class="label">{{.Label}}</span>
+      {{if .Have}}
+      <span class="pill ok">have</span>
+      <button class="ghost" name="have" value="0">Used up</button>
+      {{else}}
+      <span class="pill bad">out</span>
+      <button class="ghost" name="have" value="1">Got some</button>
+      {{end}}
+    </form>
+  {{end}}
+  </div>
+  {{end}}
+</section>
+
+<section>
+  <h2>Cooked</h2>
+  {{if .Recipes}}
+  <div class="recipes">
+  {{range .Recipes}}
+    <form method="post" action="/cooked">
+      <input type="hidden" name="recipe" value="{{.Name}}">
+      <button class="recipe"><span>{{.Name}}</span><small>{{.Uses}}</small></button>
+    </form>
+  {{end}}
+  </div>
+  {{else}}
+  <p class="muted">No recipes yet. Add one with <code>mise recipe add</code>.</p>
+  {{end}}
+</section>
+
+{{with .Last}}
+<footer class="last">
+  <p><span class="muted">Last change</span><br>{{.Desc}} <span class="muted">· {{.Ago}}</span></p>
+  <form method="post" action="/undo"><button class="ghost">Undo</button></form>
+</footer>
+{{end}}
+
+</main>
+</body>
+</html>
+
+{{define "row"}}
+<form method="post" action="/set" class="row{{if .Below}} below{{end}}">
+  <input type="hidden" name="item" value="{{.Name}}">
+  <label class="label" for="amt-{{.Name}}">{{.Label}}{{if .Below}} <span class="flag">below min</span>{{end}}</label>
+  <span class="qty"><input id="amt-{{.Name}}" name="amount" value="{{.Value}}" inputmode="decimal" autocomplete="off" enterkeyhint="done">{{with .Unit}}<span class="unit">{{.}}</span>{{end}}</span>
+  <span class="min">{{.Min}}</span>
+  <button class="ghost small" aria-label="Save {{.Label}}">Set</button>
+</form>
+{{end}}
