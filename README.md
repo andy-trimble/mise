@@ -174,6 +174,51 @@ To make everything on the make-next list, buy:
 - **Undo** steps back through inventory changes (`made`, `cooked`, `set`, `add`, `have`, `out`) one at a time. It doesn't undo settings like minimums, batches or recipes, but those commands print what they changed, so just run them again.
 - **Vegetable minimums:** `mise min onion 4` works too. Onions get flagged when low, but they never appear in "make next".
 
+## Web app
+
+`mise serve` runs a one-page web app for the day-to-day side: the summary,
+the make-next list with a **Made a batch** button on each ready step, the
+shopping list, what's on hand (tap an amount to correct it), parsley and
+thyme, a button for each recipe, and **Undo**. It uses the same database as
+the CLI, so you can switch between them freely. Setup (minimums, batches,
+recipes) stays in the CLI.
+
+```
+mise serve                    # http://127.0.0.1:8080, this computer only
+mise serve --addr :8080       # reachable from your phone on the home network
+```
+
+The address can also come from `MISE_ADDR`. Stop it with Ctrl-C; it lets
+any request in progress finish first.
+
+**There is no login.** Anyone who can reach the address can use it, so keep
+it on your home network. It does refuse button presses sent from other
+websites.
+
+### Running it on Kubernetes
+
+The `Dockerfile` builds a small image (distroless, runs as a non-root user)
+that runs `mise serve` on port 8080 with its database at `/data/mise.db`. It
+cross-compiles, so building for Raspberry Pis needs no emulation:
+
+```
+docker buildx build --platform linux/arm64 -t mise .
+```
+
+The database is SQLite, which sets a few rules for the pod:
+
+- **One replica,** with `strategy: Recreate`, so two pods never write at once.
+- **Block storage for `/data`:** a `ReadWriteOnce` PVC on Ceph RBD (or another
+  block or node-local storage class). Not CephFS or NFS: SQLite's WAL mode
+  needs a local filesystem.
+- **`securityContext.fsGroup: 65532`,** so the non-root user can write to the
+  volume.
+- **`/healthz`** for the liveness and readiness probes. It returns 200 when the
+  database answers.
+- **Using the CLI against the pod's data:** run it inside the pod,
+  e.g. `kubectl exec deploy/mise -- /mise status`. Don't copy the database out
+  and back while the server is running.
+
 ## Upgrading from before herbs were tracked
 
 Opening an existing database adds parsley and thyme, both marked **out**,
@@ -229,10 +274,11 @@ every push to `main` and every pull request
 
 | Path | What's there |
 |---|---|
-| `inventory/` | Types, the "make next" planner (`plan.go`) and `Service`, the entry point for any front end. No SQL and no CLI code. |
+| `inventory/` | Types, the "make next" planner (`plan.go`), its wording (`describe.go`, shared by the CLI and web) and `Service`, the entry point for any front end. No SQL and no CLI code. |
 | `inventory/sqlite/` | The SQLite store (pure Go, no cgo), schema migrations, and the change log with undo. |
-| `cmd/mise/` | The command-line interface: argument parsing and output only. |
-| `docs/superpowers/specs/` | Design docs: the original tool, and the espagnole change. |
+| `web/` | The web app behind `mise serve`: handlers, the page template and CSS, all embedded in the binary. Standard library only. |
+| `cmd/mise/` | The command-line interface: argument parsing and output only, plus `serve`, which runs `web`. |
+| `docs/superpowers/specs/` | Design docs: the original tool, and each change since. |
 | `docs/superpowers/plans/` | The implementation plan for each. |
 
 The bookkeeping is kept out of the CLI so a web app can use
