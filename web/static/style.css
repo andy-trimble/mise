@@ -158,14 +158,16 @@ code { font-size: .875em; background: var(--line); padding: .05em .35em; border-
   padding: .25rem .5rem .25rem 1rem;
 }
 .label { font-weight: 500; }
-.flag {
-  margin-left: .35rem;
-  font-size: .75rem;
-  font-weight: 600;
-  color: var(--bad);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
-.below .qty input { color: var(--bad); }
+.below .qty input, .below .min { color: var(--bad); }
+.below .min { font-weight: 600; }
 .qty { display: flex; align-items: baseline; gap: .3rem; }
 .unit { color: var(--muted); font-size: .9rem; }
 .min { color: var(--muted); font-size: .8rem; min-width: 3.5rem; text-align: right; }

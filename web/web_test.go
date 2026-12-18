@@ -137,9 +137,9 @@ func TestWeb_Page(t *testing.T) {
 		t.Fatalf("GET /: %d", code)
 	}
 	wantIn(t, body,
-		"1 batch to make · buy 1 onion",            // summary
+		"1 batch to make\u00a0· buy 1 onion",       // summary
 		"Beef stock", "short", "need 1 more onion", // step card
-		"beef stock", `value="6"`, "below min", // pantry
+		"beef stock", `value="6"`, "below minimum", // pantry
 		"parsley", "risotto", // herbs, recipes
 		"1 onion",            // shopping
 		"have thyme", "Undo", // last change

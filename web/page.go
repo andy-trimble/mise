@@ -61,9 +61,10 @@ func (h *handler) pageData(ctx context.Context) (pageData, error) {
 		return pageData{}, err
 	}
 	d := pageData{
-		CSS:     "/static/style.css?v=" + cssVersion,
-		Icon:    "/static/favicon.svg?v=" + cssVersion,
-		Summary: inventory.Summary(st),
+		CSS:  "/static/style.css?v=" + cssVersion,
+		Icon: "/static/favicon.svg?v=" + cssVersion,
+		// Keep each "·" on the line before it when the summary wraps.
+		Summary: strings.ReplaceAll(inventory.Summary(st), " · ", "\u00a0· "),
 	}
 	units := map[string]string{}
 	for _, it := range st.Items {

@@ -79,10 +79,10 @@
       <span class="label">{{.Label}}</span>
       {{if .Have}}
       <span class="pill ok">have</span>
-      <button class="ghost" name="have" value="0">Used up</button>
+      <button class="ghost small" name="have" value="0">Used up</button>
       {{else}}
       <span class="pill bad">out</span>
-      <button class="ghost" name="have" value="1">Got some</button>
+      <button class="ghost small" name="have" value="1">Got some</button>
       {{end}}
     </form>
   {{end}}
@@ -120,7 +120,7 @@
 {{define "row"}}
 <form method="post" action="/set" class="row{{if .Below}} below{{end}}">
   <input type="hidden" name="item" value="{{.Name}}">
-  <label class="label" for="amt-{{.Name}}">{{.Label}}{{if .Below}} <span class="flag">below min</span>{{end}}</label>
+  <label class="label" for="amt-{{.Name}}">{{.Label}}{{if .Below}}<span class="sr-only"> (below minimum)</span>{{end}}</label>
   <span class="qty"><input id="amt-{{.Name}}" name="amount" value="{{.Value}}" inputmode="decimal" autocomplete="off" enterkeyhint="done">{{with .Unit}}<span class="unit">{{.}}</span>{{end}}</span>
   <span class="min">{{.Min}}</span>
   <button class="ghost small" aria-label="Save {{.Label}}">Set</button>
