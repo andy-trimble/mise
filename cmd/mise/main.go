@@ -31,6 +31,7 @@ const usage = `usage: mise [--db PATH] [--no-color] <command> [args]
   min <item> <amount>             set a minimum
   log [-n 20]                     recent changes
   undo                            reverse the most recent change
+  serve [--addr HOST:PORT]        web app (default 127.0.0.1:8080, or $MISE_ADDR)
 
 Products: beef, espagnole, demi, chicken. Vegetables: onion, carrot, celery.
 Herbs: parsley, thyme.
@@ -45,6 +46,8 @@ type env struct {
 	stdout io.Writer
 	stderr io.Writer
 	paint  painter
+	getenv func(string) string
+	dbPath string
 }
 
 type command func(e *env, args []string) error
@@ -63,6 +66,7 @@ var commands = map[string]command{
 	"min":      cmdMin,
 	"batch":    cmdBatch,
 	"recipe":   cmdRecipe,
+	"serve":    cmdServe,
 }
 
 // errUsage marks bad command-line usage (exit 2).
@@ -73,6 +77,12 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	return runContext(context.Background(), args, stdout, stderr, getenv)
+}
+
+// runContext is run with a context; cancelling it stops a long-running
+// command (serve) cleanly.
+func runContext(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	fs := flag.NewFlagSet("mise", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dbFlag := fs.String("db", "", "database path")
@@ -102,8 +112,8 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 		return 1
 	}
 	defer st.Close()
-	e := &env{ctx: context.Background(), svc: &inventory.Service{Store: st}, stdout: stdout, stderr: stderr,
-		paint: painter{colorEnabled(stdout, *noColor, getenv)}}
+	e := &env{ctx: ctx, svc: &inventory.Service{Store: st}, stdout: stdout, stderr: stderr,
+		paint: painter{colorEnabled(stdout, *noColor, getenv)}, getenv: getenv, dbPath: path}
 	if err := cmd(e, rest[1:]); err != nil {
 		if errors.Is(err, errUsage) {
 			fmt.Fprintf(stderr, "mise: %s (run 'mise help' for usage)\n", strings.TrimPrefix(err.Error(), "usage: "))

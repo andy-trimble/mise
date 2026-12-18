@@ -26,11 +26,13 @@ Three layers, with strict separation so a future web front end can reuse `invent
   - `types.go`: `Item` (kinds: product, ingredient, herb — herbs are on-hand 1 = have, 0 = out), `Qty`, `BatchDef`, `Recipe`, `LogEntry`, and sentinel errors `ErrNotFound`, `ErrInvalid`, `ErrNothingToUndo`.
   - `store.go`: the `Store` interface. `Apply`, `SetTo` and `UndoLast` must be atomic.
   - `service.go`: `Service` wraps a `Store` and is the entry point for any front end. It resolves names, validates input, applies deltas through the change log, and returns `Result` with warnings (e.g. an item going below zero).
+  - `describe.go`: `DescribeStep` and `Summary`, the plain-English make-next wording. Both front ends use it; the CLI adds color and columns, the web puts it in cards. Change wording here, not in a front end.
   - `plan.go`: `Plan(items, defs)` is a **pure** function producing the ordered "make next" `[]Step`. It carries amounts forward step to step so shared inputs aren't double-counted, orders products inputs-first (beef → espagnole → demi), and classifies each step (`StepReady`, `StepReadyBelowMin`, `StepShort`, `StepBlocked`, `StepNoBatchDef`). Most behavioral logic lives here; test it in `plan_test.go` without a database.
   - `shopping.go`: derives the shopping list from the plan's steps.
   - `names.go`: `ResolveName` / `DisplayName` — aliases like `demi-glace`, `beef stock`, `onions` map to canonical names.
 - **`inventory/sqlite/`** — `Store` implementation on `modernc.org/sqlite` (pure Go, no cgo). WAL mode and immediate transactions so a CLI and a server can share the file. Every inventory change is written to a `log` table with its deltas; undo replays the latest non-undone entry's deltas in reverse and marks it `undone`. Settings (minimums, batch defs, recipes) are not logged and not undoable.
-- **`cmd/mise/`** — argument parsing and output only. `main.go` has the usage text and the `commands` map; `run(args, stdout, stderr, getenv)` returns the exit code (2 = usage error via `errUsage`). Output color goes through the `painter` in `color.go` (on only for a TTY; off with `--no-color`/`NO_COLOR`). `status.go` renders the status view and make-next checklist.
+- **`web/`** — `NewHandler(svc, logger)`, the app behind `mise serve`. One page (`templates/page.html`, `static/style.css`, embedded with `go:embed`) plus POST actions that redirect back to `/` with a one-shot flash cookie. No JS, no login; `http.CrossOriginProtection` refuses cross-site POSTs. `/healthz` is the k8s probe. Tests in `web_test.go` drive the handler over a temp SQLite database.
+- **`cmd/mise/`** — argument parsing and output only. `main.go` has the usage text and the `commands` map; `run(args, stdout, stderr, getenv)` returns the exit code (2 = usage error via `errUsage`). Output color goes through the `painter` in `color.go` (on only for a TTY; off with `--no-color`/`NO_COLOR`). `status.go` renders the status view and make-next checklist. `serve.go` runs `web` with graceful shutdown on SIGINT/SIGTERM; `runContext` lets tests cancel it.
 
 ### Schema migrations
 
@@ -42,6 +44,10 @@ Schema version is SQLite's `PRAGMA user_version`. `migrations` in `inventory/sql
 ### Tests
 
 CLI tests are end-to-end through `run()` using the helper in `cmd/mise/helpers_test.go`: `c := newCLI(t)` gives a temp database; `c.ok(args...)` runs and fails on non-zero exit; `c.run(args...)` returns stdout, stderr and code.
+
+### Deployment
+
+`mise serve` is deployed from the `Dockerfile` (multi-arch, `CGO_ENABLED=0`) to a home Kubernetes cluster of Raspberry Pis, so images must build for `linux/arm64`. SQLite constrains the pod: one replica, `Recreate`, a Ceph RBD (block) PVC at `/data`, never CephFS/NFS. There's no login by design, so don't expose it publicly.
 
 ## Workflow conventions
 
