@@ -205,6 +205,16 @@ cross-compiles, so building for Raspberry Pis needs no emulation:
 docker buildx build --platform linux/arm64 -t mise .
 ```
 
+Released images are published to `ghcr.io/andy-trimble/mise` (amd64 and
+arm64) by the `image` GitHub Actions workflow whenever a version tag is pushed:
+
+```
+git tag v0.2.0 && git push origin v0.2.0   # -> :0.2.0, :0.2 and :latest
+```
+
+The home cluster's manifests live in the `homelab` repo (`mise/`); to upgrade,
+change the image tag there and apply.
+
 The database is SQLite, which sets a few rules for the pod:
 
 - **One replica,** with `strategy: Recreate`, so two pods never write at once.
