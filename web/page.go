@@ -12,17 +12,17 @@ import (
 )
 
 type pageData struct {
-	CSS, Icon  string
-	Flash      *flash
-	Summary    string
-	Steps      []stepCard
-	Products   []itemRow
-	Veg        []itemRow
-	Herbs      []itemRow
-	Recipes    []recipeRow
-	Buy        []string
-	NotCounted []string
-	Last       *lastChange
+	CSS, Icon, TouchIcon string
+	Flash                *flash
+	Summary              string
+	Steps                []stepCard
+	Products             []itemRow
+	Veg                  []itemRow
+	Herbs                []itemRow
+	Recipes              []recipeRow
+	Buy                  []string
+	NotCounted           []string
+	Last                 *lastChange
 }
 
 type stepCard struct {
@@ -63,6 +63,8 @@ func (h *handler) pageData(ctx context.Context) (pageData, error) {
 	d := pageData{
 		CSS:  "/static/style.css?v=" + cssVersion,
 		Icon: "/static/favicon.svg?v=" + cssVersion,
+		// iOS Home Screen bookmarks use only a PNG, never the SVG.
+		TouchIcon: "/static/apple-touch-icon.png?v=" + cssVersion,
 		// Keep each "·" on the line before it when the summary wraps.
 		Summary: strings.ReplaceAll(inventory.Summary(st), " · ", "\u00a0· "),
 	}
