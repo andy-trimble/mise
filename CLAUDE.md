@@ -47,7 +47,7 @@ CLI tests are end-to-end through `run()` using the helper in `cmd/mise/helpers_t
 
 ### Deployment
 
-`mise serve` is deployed from the `Dockerfile` (multi-arch, `CGO_ENABLED=0`) to a home Kubernetes cluster of Raspberry Pis, so images must build for `linux/arm64`. SQLite constrains the pod: one replica, `Recreate`, a Ceph RBD (block) PVC at `/data`, never CephFS/NFS. There's no login by design, so don't expose it publicly.
+`mise serve` is deployed from the `Dockerfile` (multi-arch, `CGO_ENABLED=0`) to a home Kubernetes cluster of Raspberry Pis, so images must build for `linux/arm64`. SQLite constrains the pod: one replica, `Recreate`, a Ceph RBD (block) PVC at `/data`, never CephFS/NFS. There's no login by design, so don't expose it publicly. Pushing a `v*` tag makes `.github/workflows/image.yml` publish `ghcr.io/andy-trimble/mise` (amd64 + arm64); the cluster's manifests are in the sibling `homelab` repo under `mise/`.
 
 ## Workflow conventions
 
