@@ -245,3 +245,24 @@ func TestWeb_StaticAndRouting(t *testing.T) {
 		t.Errorf("GET /made: %d", code)
 	}
 }
+
+// iOS uses only a PNG apple-touch-icon for a Home Screen bookmark (never the
+// SVG favicon), and some versions ask for it at the root without reading the page.
+func TestWeb_TouchIcon(t *testing.T) {
+	a := newApp(t)
+	_, body := a.get("/")
+	wantIn(t, body,
+		`<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=`,
+		`<meta name="apple-mobile-web-app-title" content="mise">`,
+	)
+	for _, p := range []string{
+		"/static/apple-touch-icon.png?v=" + cssVersion,
+		"/apple-touch-icon.png",
+		"/apple-touch-icon-precomposed.png",
+	} {
+		w := a.do(httptest.NewRequest("GET", p, nil))
+		if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+			t.Errorf("%s: %d %q", p, w.Code, w.Header().Get("Content-Type"))
+		}
+	}
+}

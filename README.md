@@ -191,6 +191,9 @@ mise serve --addr :8080       # reachable from your phone on the home network
 The address can also come from `MISE_ADDR`. Stop it with Ctrl-C; it lets
 any request in progress finish first.
 
+On an iPhone, **Share → Add to Home Screen** gives it the mise pot icon and
+the name "mise".
+
 **There is no login.** Anyone who can reach the address can use it, so keep
 it on your home network. It does refuse button presses sent from other
 websites.

@@ -53,6 +53,10 @@ func NewHandler(svc *inventory.Service, logger *log.Logger) http.Handler {
 	mux.HandleFunc("GET /{$}", h.page)
 	mux.HandleFunc("GET /healthz", h.healthz)
 	mux.Handle("GET /static/", staticHandler())
+	// Some iOS versions fetch the Home Screen icon from the root without
+	// reading the page's <link rel="apple-touch-icon">.
+	mux.HandleFunc("GET /apple-touch-icon.png", touchIcon)
+	mux.HandleFunc("GET /apple-touch-icon-precomposed.png", touchIcon)
 	mux.HandleFunc("POST /made", h.action(h.made))
 	mux.HandleFunc("POST /cooked", h.action(h.cooked))
 	mux.HandleFunc("POST /set", h.action(h.set))
@@ -75,6 +79,11 @@ func staticHandler() http.Handler {
 		}
 		fileServer.ServeHTTP(w, r)
 	})
+}
+
+func touchIcon(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	http.ServeFileFS(w, r, files, "static/apple-touch-icon.png")
 }
 
 func (h *handler) healthz(w http.ResponseWriter, r *http.Request) {
