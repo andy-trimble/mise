@@ -203,3 +203,18 @@ func TestStore_SetMin(t *testing.T) {
 		t.Fatalf("leek: %v", err)
 	}
 }
+
+func TestStore_SchemaVersions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.db")
+	latest := len(migrations)
+	for _, wantFrom := range []int{0, latest} {
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if from, to := s.SchemaVersions(); from != wantFrom || to != latest {
+			t.Errorf("SchemaVersions = %d, %d; want %d, %d", from, to, wantFrom, latest)
+		}
+		s.Close()
+	}
+}

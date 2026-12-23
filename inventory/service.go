@@ -14,8 +14,9 @@ type Service struct{ Store Store }
 // Result is what an inventory change returns: the log entry written and any
 // warnings (e.g. an item went below zero).
 type Result struct {
-	Entry    LogEntry
-	Warnings []string
+	Entry     LogEntry
+	Warnings  []string
+	BelowZero []Qty // changed items now below zero, with the amount on hand
 }
 
 // Status is everything on hand plus the recommended batch sequence.
@@ -128,6 +129,7 @@ func (s *Service) apply(ctx context.Context, kind EntryKind, desc string, deltas
 			continue
 		}
 		seen[d.Item] = true
+		r.BelowZero = append(r.BelowZero, Qty{it.Name, it.OnHand})
 		r.Warnings = append(r.Warnings, fmt.Sprintf("%s is now %s — fix with: mise set %s <amount>",
 			DisplayName(it.Name), FormatAmount(it.OnHand, it.Unit), it.Name))
 	}

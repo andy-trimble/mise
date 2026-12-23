@@ -277,3 +277,24 @@ func TestService_AddDescriptionPlural(t *testing.T) {
 		t.Fatalf("description %q", r.Entry.Description)
 	}
 }
+
+// Result reports items below zero as data as well as in the warning text.
+func TestService_BelowZero(t *testing.T) {
+	s := setup(t)
+	_, err := s.Set(ctx, "onion", 1)
+	must(t, err)
+	r, err := s.Made(ctx, "beef", nil)
+	must(t, err)
+	if want := []inventory.Qty{{Item: "onion", Amount: -1}}; !reflect.DeepEqual(r.BelowZero, want) {
+		t.Errorf("BelowZero = %v, want %v", r.BelowZero, want)
+	}
+	if want := "onion is now -1 — fix with: mise set onion <amount>"; len(r.Warnings) == 0 || r.Warnings[0] != want {
+		t.Errorf("warnings %q", r.Warnings)
+	}
+
+	r, err = setup(t).Made(ctx, "beef", nil)
+	must(t, err)
+	if len(r.BelowZero) != 0 {
+		t.Errorf("BelowZero = %v with enough of everything", r.BelowZero)
+	}
+}

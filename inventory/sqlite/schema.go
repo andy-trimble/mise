@@ -72,32 +72,39 @@ var migrations = []string{
 		('thyme', 'herb', 'bunch', 9);`,
 }
 
-func migrate(db *sql.DB) error {
+// migrate brings the schema up to date and returns the version it found and
+// the version it left.
+func migrate(db *sql.DB) (from, to int, err error) {
+	from = -1
 	for {
 		// Each step runs in an IMMEDIATE transaction (see Open) and re-reads
 		// user_version inside it, so concurrent first opens can't both migrate.
 		tx, err := db.Begin()
 		if err != nil {
-			return err
+			return from, to, err
 		}
 		var v int
 		if err := tx.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
 			tx.Rollback()
-			return err
+			return from, to, err
 		}
+		if from < 0 {
+			from = v
+		}
+		to = v
 		if v >= len(migrations) {
-			return tx.Rollback()
+			return from, to, tx.Rollback()
 		}
 		if _, err := tx.Exec(migrations[v]); err != nil {
 			tx.Rollback()
-			return fmt.Errorf("migration %d: %w", v+1, err)
+			return from, to, fmt.Errorf("migration %d: %w", v+1, err)
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, v+1)); err != nil {
 			tx.Rollback()
-			return err
+			return from, to, err
 		}
 		if err := tx.Commit(); err != nil {
-			return err
+			return from, to, err
 		}
 	}
 }

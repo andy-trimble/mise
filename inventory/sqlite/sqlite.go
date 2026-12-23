@@ -18,7 +18,10 @@ import (
 )
 
 // Store is an inventory.Store backed by SQLite.
-type Store struct{ db *sql.DB }
+type Store struct {
+	db                   *sql.DB
+	schemaFrom, schemaTo int
+}
 
 var _ inventory.Store = (*Store)(nil)
 
@@ -46,7 +49,8 @@ func Open(path string) (*Store, error) {
 	if path == ":memory:" {
 		db.SetMaxOpenConns(1)
 	}
-	if err := migrate(db); err != nil {
+	from, to, err := migrate(db)
+	if err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -56,8 +60,12 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, schemaFrom: from, schemaTo: to}, nil
 }
+
+// SchemaVersions returns the schema version Open found and the version after
+// any upgrade. A new database starts at 0.
+func (s *Store) SchemaVersions() (from, to int) { return s.schemaFrom, s.schemaTo }
 
 // useWAL switches the file to WAL so readers don't block writers. The switch
 // needs exclusive access and SQLite doesn't wait for it, so retry while busy.

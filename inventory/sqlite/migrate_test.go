@@ -39,6 +39,9 @@ func TestStore_MigratesV1(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	if from, to := s.SchemaVersions(); from != 1 || to != len(migrations) {
+		t.Errorf("SchemaVersions = %d, %d", from, to)
+	}
 	items, err := s.Items(ctx)
 	if err != nil {
 		t.Fatal(err)
