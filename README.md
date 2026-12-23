@@ -198,6 +198,36 @@ the name "mise".
 it on your home network. It does refuse button presses sent from other
 websites.
 
+### Logs
+
+`mise serve` logs to standard output: readable text in a terminal, and one JSON
+object per line anywhere else, such as a pod.
+
+| Setting | Values | Default |
+|---|---|---|
+| `MISE_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` |
+| `MISE_LOG_FORMAT` | `json`, `text` | `text` in a terminal, otherwise `json` |
+
+A value it doesn't recognize is logged as a warning and ignored.
+
+| Message | Level | What it tells you |
+|---|---|---|
+| `inventory changed` | info | What was done (`action`), its number in the change log (`entry_id`) and how each amount changed (`delta`) |
+| `below zero` | warn | An item the change left below zero |
+| `no change` | info | Nothing needed changing, such as "already have thyme" |
+| `change rejected` | warn | Why, and what was typed |
+| `request` | info | Status, size and duration. Failures are errors, refused cross-site posts are warnings, and `HEAD` checks and `/static/` files are debug. |
+| `page failed`, `action failed`, `health check failed`, `panic` | error | The cause |
+| `db call` | debug | Each database call and how long it took. Failures are errors. |
+| `starting`, `schema upgraded`, `shutting down`, `stopped`, `serve failed` | info or error | The server's own life, including its version |
+
+Every line about one request has the same `request_id`. The page shows it when
+something goes wrong, and it's in the `X-Request-ID` response header, so
+searching for it finds the cause. Successful health checks aren't logged.
+
+Changes made with the CLI, including through `kubectl exec`, aren't in this
+log. `mise log` lists every change, wherever it came from.
+
 ### Running it on Kubernetes
 
 The `Dockerfile` builds a small image (distroless, runs as a non-root user)
@@ -290,6 +320,7 @@ every push to `main` and every pull request
 | `inventory/` | Types, the "make next" planner (`plan.go`), its wording (`describe.go`, shared by the CLI and web) and `Service`, the entry point for any front end. No SQL and no CLI code. |
 | `inventory/sqlite/` | The SQLite store (pure Go, no cgo), schema migrations, and the change log with undo. |
 | `web/` | The web app behind `mise serve`: handlers, the page template and CSS, all embedded in the binary. Standard library only. |
+| `logging/` | Structured logs for `mise serve`: the `log/slog` setup, request IDs, and a wrapper that times database calls. |
 | `cmd/mise/` | The command-line interface: argument parsing and output only, plus `serve`, which runs `web`. |
 | `docs/superpowers/specs/` | Design docs: the original tool, and each change since. |
 | `docs/superpowers/plans/` | The implementation plan for each. |
