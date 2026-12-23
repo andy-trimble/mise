@@ -8,11 +8,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
 	"github.com/andy-trimble/mise/inventory"
 	"github.com/andy-trimble/mise/inventory/sqlite"
+	"github.com/andy-trimble/mise/logging"
 )
 
 const usage = `usage: mise [--db PATH] [--no-color] <command> [args]
@@ -39,6 +41,9 @@ Database: --db, else $MISE_DB, else ~/.local/share/mise/mise.db
 Color: on in a terminal; off with --no-color, NO_COLOR, or when piped.
 `
 
+// version is set when a release image is built (see the Dockerfile).
+var version = "dev"
+
 // env is what each command gets.
 type env struct {
 	ctx    context.Context
@@ -48,6 +53,10 @@ type env struct {
 	paint  painter
 	getenv func(string) string
 	dbPath string
+
+	// For serve, which logs instead of printing; log is nil for other commands.
+	log                  *slog.Logger
+	schemaFrom, schemaTo int
 }
 
 type command func(e *env, args []string) error
@@ -101,26 +110,38 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer, ge
 		fmt.Fprintf(stderr, "mise: unknown command %q\n\n%s", rest[0], usage)
 		return 2
 	}
+	var logger *slog.Logger
+	if rest[0] == "serve" {
+		logger = logging.New(stdout, isTerminal(stdout), getenv)
+	}
+	// fail reports why the command can't go on: in serve's log, or on stderr.
+	fail := func(err error, text string) int {
+		if logger != nil {
+			logger.Error("serve failed", "error", err)
+		} else {
+			fmt.Fprintf(stderr, "mise: %s\n", text)
+		}
+		return 1
+	}
 	path, err := dbPath(*dbFlag, getenv)
 	if err != nil {
-		fmt.Fprintf(stderr, "mise: %v\n", err)
-		return 1
+		return fail(err, err.Error())
 	}
 	st, err := sqlite.Open(path)
 	if err != nil {
-		fmt.Fprintf(stderr, "mise: opening %s: %v\n", path, err)
-		return 1
+		err = fmt.Errorf("opening %s: %w", path, err)
+		return fail(err, err.Error())
 	}
 	defer st.Close()
 	e := &env{ctx: ctx, svc: &inventory.Service{Store: st}, stdout: stdout, stderr: stderr,
-		paint: painter{colorEnabled(stdout, *noColor, getenv)}, getenv: getenv, dbPath: path}
+		paint: painter{colorEnabled(stdout, *noColor, getenv)}, getenv: getenv, dbPath: path, log: logger}
+	e.schemaFrom, e.schemaTo = st.SchemaVersions()
 	if err := cmd(e, rest[1:]); err != nil {
 		if errors.Is(err, errUsage) {
 			fmt.Fprintf(stderr, "mise: %s (run 'mise help' for usage)\n", strings.TrimPrefix(err.Error(), "usage: "))
 			return 2
 		}
-		fmt.Fprintf(stderr, "mise: %s\n", errText(err))
-		return 1
+		return fail(err, errText(err))
 	}
 	return 0
 }

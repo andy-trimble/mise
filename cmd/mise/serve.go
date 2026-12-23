@@ -4,14 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
+	"github.com/andy-trimble/mise/logging"
 	"github.com/andy-trimble/mise/web"
 )
 
@@ -36,22 +38,26 @@ func cmdServe(e *env, args []string) error {
 	if _, err := parse(fs, args, 0, "no arguments besides --addr"); err != nil {
 		return err
 	}
+	if e.schemaFrom != e.schemaTo {
+		e.log.Info("schema upgraded", "from", e.schemaFrom, "to", e.schemaTo)
+	}
+	e.svc.Store = logging.WrapStore(e.svc.Store, e.log)
 	ln, err := net.Listen("tcp", serveAddr(*addr, e.getenv))
 	if err != nil {
 		return err
 	}
-	logger := log.New(e.stdout, "", log.LstdFlags)
 	srv := &http.Server{
-		Handler:           web.NewHandler(e.svc, logger),
+		Handler:           web.NewHandler(e.svc, e.log),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          logger,
+		ErrorLog:          slog.NewLogLogger(e.log.Handler(), slog.LevelWarn),
 	}
 	ctx, stop := signal.NotifyContext(e.ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	logger.Printf("mise: serving on http://%s (db %s)", ln.Addr(), e.dbPath)
+	e.log.Info("starting", "version", version, "go_version", runtime.Version(),
+		"address", "http://"+ln.Addr().String(), "database", e.dbPath, "schema_version", e.schemaTo)
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -60,7 +66,7 @@ func cmdServe(e *env, args []string) error {
 		return err
 	case <-ctx.Done():
 	}
-	logger.Print("mise: shutting down")
+	e.log.Info("shutting down")
 	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(sctx); err != nil {
@@ -69,5 +75,6 @@ func cmdServe(e *env, args []string) error {
 	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	e.log.Info("stopped")
 	return nil
 }

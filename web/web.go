@@ -13,14 +13,14 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
-	"log"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/andy-trimble/mise/inventory"
+	"github.com/andy-trimble/mise/logging"
 )
 
 //go:embed templates/*.html static/*
@@ -43,11 +43,12 @@ var page = template.Must(template.New("page.html").ParseFS(files, "templates/pag
 
 type handler struct {
 	svc *inventory.Service
-	log *log.Logger
+	log *slog.Logger
 }
 
 // NewHandler returns the web app. Every POST from another site is refused.
-func NewHandler(svc *inventory.Service, logger *log.Logger) http.Handler {
+// To log database calls too, wrap svc.Store with logging.WrapStore first.
+func NewHandler(svc *inventory.Service, logger *slog.Logger) http.Handler {
 	h := &handler{svc: svc, log: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", h.page)
@@ -57,11 +58,11 @@ func NewHandler(svc *inventory.Service, logger *log.Logger) http.Handler {
 	// reading the page's <link rel="apple-touch-icon">.
 	mux.HandleFunc("GET /apple-touch-icon.png", touchIcon)
 	mux.HandleFunc("GET /apple-touch-icon-precomposed.png", touchIcon)
-	mux.HandleFunc("POST /made", h.action(h.made))
-	mux.HandleFunc("POST /cooked", h.action(h.cooked))
-	mux.HandleFunc("POST /set", h.action(h.set))
-	mux.HandleFunc("POST /herb", h.action(h.herb))
-	mux.HandleFunc("POST /undo", h.action(h.undo))
+	mux.HandleFunc("POST /made", h.action("made", h.made))
+	mux.HandleFunc("POST /cooked", h.action("cooked", h.cooked))
+	mux.HandleFunc("POST /set", h.action("set", h.set))
+	mux.HandleFunc("POST /herb", h.action("herb", h.herb))
+	mux.HandleFunc("POST /undo", h.action("undo", h.undo))
 	return h.logRequests(http.NewCrossOriginProtection().Handler(mux))
 }
 
@@ -87,8 +88,8 @@ func touchIcon(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) healthz(w http.ResponseWriter, r *http.Request) {
-	if _, err := h.svc.Store.Items(r.Context()); err != nil {
-		h.log.Printf("healthz: %v", err)
+	if _, err := h.svc.Store.Items(logging.Quiet(r.Context())); err != nil {
+		h.logFailure(r, "health check failed", err)
 		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 		return
 	}
@@ -98,15 +99,15 @@ func (h *handler) healthz(w http.ResponseWriter, r *http.Request) {
 func (h *handler) page(w http.ResponseWriter, r *http.Request) {
 	data, err := h.pageData(r.Context())
 	if err != nil {
-		h.log.Printf("page: %v", err)
-		http.Error(w, "Something went wrong — check the server log.", http.StatusInternalServerError)
+		h.logFailure(r, "page failed", err)
+		http.Error(w, wentWrong(r), http.StatusInternalServerError)
 		return
 	}
 	data.Flash = takeFlash(w, r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if err := page.Execute(w, data); err != nil {
-		h.log.Printf("page template: %v", err)
+		h.logFailure(r, "page failed", err)
 	}
 }
 
@@ -140,20 +141,25 @@ func takeFlash(w http.ResponseWriter, r *http.Request) *flash {
 // errBadInput marks a form value that never reached the service.
 var errBadInput = errors.New("bad input")
 
-// action runs fn, puts its outcome in the banner and redirects to the page
-// (post/redirect/get), so a reload never repeats a change.
-func (h *handler) action(fn func(r *http.Request) (flash, error)) http.HandlerFunc {
+// action runs fn, logs its outcome, puts it in the banner and redirects to the
+// page (post/redirect/get), so a reload never repeats a change.
+func (h *handler) action(name string, fn func(r *http.Request) (inventory.Result, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		f, err := fn(r)
-		if err != nil {
-			f = h.errorFlash(r, err)
+		var f flash
+		if res, err := fn(r); err != nil {
+			f = h.failed(r, name, err)
+		} else {
+			h.logChange(r, name, res)
+			f = resultFlash(res)
 		}
 		setFlash(w, f)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	}
 }
 
-func (h *handler) errorFlash(r *http.Request, err error) flash {
+// failed logs an action's error and returns the banner for it: the reason if
+// the user can fix it, otherwise a pointer to the log.
+func (h *handler) failed(r *http.Request, action string, err error) flash {
 	switch {
 	case errors.Is(err, errBadInput), errors.Is(err, inventory.ErrInvalid), errors.Is(err, inventory.ErrNotFound),
 		errors.Is(err, inventory.ErrNothingToUndo):
@@ -161,10 +167,11 @@ func (h *handler) errorFlash(r *http.Request, err error) flash {
 		for _, p := range []error{errBadInput, inventory.ErrInvalid, inventory.ErrNotFound} {
 			msg = strings.TrimPrefix(msg, p.Error()+": ")
 		}
+		h.logRejected(r, action, msg)
 		return flash{Kind: "error", Lines: []string{msg}}
 	}
-	h.log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
-	return flash{Kind: "error", Lines: []string{"Something went wrong — check the server log."}}
+	h.logFailure(r, "action failed", err, slog.String("action", action))
+	return flash{Kind: "error", Lines: []string{wentWrong(r)}}
 }
 
 func resultFlash(r inventory.Result) flash {
@@ -185,70 +192,46 @@ func amount(r *http.Request, field string) (float64, error) {
 	return n, nil
 }
 
-func (h *handler) made(r *http.Request) (flash, error) {
+func (h *handler) made(r *http.Request) (inventory.Result, error) {
 	var yield *float64
 	if strings.TrimSpace(r.FormValue("yield")) != "" {
 		n, err := amount(r, "yield")
 		if err != nil {
-			return flash{}, err
+			return inventory.Result{}, err
 		}
 		yield = &n
 	}
-	res, err := h.svc.Made(r.Context(), r.FormValue("product"), yield)
-	return resultFlash(res), err
+	return h.svc.Made(r.Context(), r.FormValue("product"), yield)
 }
 
-func (h *handler) cooked(r *http.Request) (flash, error) {
-	res, err := h.svc.Cooked(r.Context(), r.FormValue("recipe"))
-	return resultFlash(res), err
+func (h *handler) cooked(r *http.Request) (inventory.Result, error) {
+	return h.svc.Cooked(r.Context(), r.FormValue("recipe"))
 }
 
-func (h *handler) set(r *http.Request) (flash, error) {
+func (h *handler) set(r *http.Request) (inventory.Result, error) {
 	n, err := amount(r, "amount")
 	if err != nil {
-		return flash{}, err
+		return inventory.Result{}, err
 	}
-	res, err := h.svc.Set(r.Context(), r.FormValue("item"), n)
-	return resultFlash(res), err
+	return h.svc.Set(r.Context(), r.FormValue("item"), n)
 }
 
-func (h *handler) herb(r *http.Request) (flash, error) {
-	herb := r.FormValue("herb")
-	var res inventory.Result
-	var err error
+func (h *handler) herb(r *http.Request) (inventory.Result, error) {
 	if r.FormValue("have") == "1" {
-		res, err = h.svc.Have(r.Context(), herb)
-	} else {
-		res, err = h.svc.Out(r.Context(), herb)
+		return h.svc.Have(r.Context(), r.FormValue("herb"))
 	}
-	return resultFlash(res), err
+	return h.svc.Out(r.Context(), r.FormValue("herb"))
 }
 
-func (h *handler) undo(r *http.Request) (flash, error) {
+// undo reports the undone entry with its deltas reversed: what undoing it did.
+func (h *handler) undo(r *http.Request) (inventory.Result, error) {
 	e, err := h.svc.Undo(r.Context())
-	return flash{Kind: "ok", Lines: []string{"undid: " + e.Description}}, err
-}
-
-type statusRecorder struct {
-	http.ResponseWriter
-	code int
-}
-
-func (s *statusRecorder) WriteHeader(code int) {
-	s.code = code
-	s.ResponseWriter.WriteHeader(code)
-}
-
-// logRequests writes one line per request, skipping health checks so probe
-// traffic doesn't fill the log.
-func (h *handler) logRequests(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
-		next.ServeHTTP(rec, r)
-		if r.URL.Path == "/healthz" && rec.code == http.StatusOK {
-			return
-		}
-		h.log.Printf("%s %s %d %s", r.Method, r.URL.Path, rec.code, time.Since(start).Round(time.Microsecond))
-	})
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	e.Description = "undid: " + e.Description
+	for i := range e.Deltas {
+		e.Deltas[i].Amount = 0 - e.Deltas[i].Amount // not -x, which turns 0 into -0
+	}
+	return inventory.Result{Entry: e}, nil
 }
