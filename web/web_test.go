@@ -1,9 +1,9 @@
 package web
 
 import (
+	"bytes"
 	"context"
-	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/andy-trimble/mise/inventory"
 	"github.com/andy-trimble/mise/inventory/sqlite"
+	"github.com/andy-trimble/mise/logging"
 )
 
 type app struct {
@@ -21,6 +22,9 @@ type app struct {
 	st    *sqlite.Store
 	h     http.Handler
 	flash *http.Cookie
+
+	logger *slog.Logger
+	logs   *bytes.Buffer // JSON lines, debug and up; setup isn't in it
 }
 
 // newApp opens a temp database set up like the README example: beef needs a
@@ -60,7 +64,12 @@ func newApp(t *testing.T) *app {
 	must(err)
 	_, err = svc.Have(ctx, "thyme")
 	must(err)
-	return &app{t: t, svc: svc, st: st, h: NewHandler(svc, log.New(io.Discard, "", 0))}
+	logs := &bytes.Buffer{}
+	logger := logging.New(logs, false, func(k string) string {
+		return map[string]string{"MISE_LOG_LEVEL": "debug"}[k]
+	})
+	svc.Store = logging.WrapStore(st, logger)
+	return &app{t: t, svc: svc, st: st, h: NewHandler(svc, logger), logger: logger, logs: logs}
 }
 
 func (a *app) do(r *http.Request) *httptest.ResponseRecorder {

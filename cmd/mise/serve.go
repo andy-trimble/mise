@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/andy-trimble/mise/logging"
 	"github.com/andy-trimble/mise/web"
 )
 
@@ -40,18 +41,18 @@ func cmdServe(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	logger := log.New(e.stdout, "", log.LstdFlags)
+	logger := logging.New(e.stdout, isTerminal(e.stdout), e.getenv)
 	srv := &http.Server{
 		Handler:           web.NewHandler(e.svc, logger),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          logger,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 	}
 	ctx, stop := signal.NotifyContext(e.ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	logger.Printf("mise: serving on http://%s (db %s)", ln.Addr(), e.dbPath)
+	logger.Info(fmt.Sprintf("serving on http://%s", ln.Addr()))
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -60,7 +61,7 @@ func cmdServe(e *env, args []string) error {
 		return err
 	case <-ctx.Done():
 	}
-	logger.Print("mise: shutting down")
+	logger.Info("shutting down")
 	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(sctx); err != nil {
