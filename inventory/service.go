@@ -112,16 +112,20 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 }
 
 // apply writes deltas and collects warnings for touched items now below zero.
+// Once they're written the change is a success: a caller leaving doesn't stop
+// the check that follows, and a failed check is only a warning, since an error
+// would invite making the same change again.
 func (s *Service) apply(ctx context.Context, kind EntryKind, desc string, deltas []Qty) (Result, error) {
 	e, err := s.Store.Apply(ctx, kind, desc, deltas)
 	if err != nil {
 		return Result{}, err
 	}
-	m, _, err := s.items(ctx)
-	if err != nil {
-		return Result{}, err
-	}
 	r := Result{Entry: e}
+	m, _, err := s.items(context.WithoutCancel(ctx))
+	if err != nil {
+		r.Warnings = append(r.Warnings, fmt.Sprintf("saved, but couldn't check what's left: %v", err))
+		return r, nil
+	}
 	seen := map[string]bool{}
 	for _, d := range deltas {
 		it := m[d.Item]
@@ -140,9 +144,13 @@ func (s *Service) apply(ctx context.Context, kind EntryKind, desc string, deltas
 // the inputs deducted are always the batch definition's.
 func (s *Service) Made(ctx context.Context, product string, yield *float64) (Result, error) {
 	product = ResolveName(product)
-	it, err := s.item(ctx, product)
+	m, list, err := s.items(ctx)
 	if err != nil {
 		return Result{}, err
+	}
+	it, ok := m[product]
+	if !ok {
+		return Result{}, notFound("item", product)
 	}
 	if it.Kind != KindProduct {
 		return Result{}, invalid("%s is not something you make", DisplayName(product))
@@ -172,11 +180,7 @@ func (s *Service) Made(ctx context.Context, product string, yield *float64) (Res
 	if err != nil {
 		return r, err
 	}
-	_, list, err := s.items(ctx)
-	if err != nil {
-		return r, err
-	}
-	for _, h := range list {
+	for _, h := range list { // a batch doesn't change the herbs, so the earlier read will do
 		if h.Kind == KindHerb && h.OnHand < 0.5 {
 			r.Warnings = append(r.Warnings, fmt.Sprintf("you're marked out of %s — if you have some, run: mise have %s", h.Name, h.Name))
 		}

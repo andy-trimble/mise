@@ -298,3 +298,49 @@ func TestService_BelowZero(t *testing.T) {
 		t.Errorf("BelowZero = %v with enough of everything", r.BelowZero)
 	}
 }
+
+// afterApply runs a hook as soon as a change is saved; if it returns an error,
+// later reads fail with it.
+type afterApply struct {
+	inventory.Store
+	hook func() error
+	err  error
+}
+
+func (s *afterApply) Apply(ctx context.Context, k inventory.EntryKind, desc string, d []inventory.Qty) (inventory.LogEntry, error) {
+	e, err := s.Store.Apply(ctx, k, desc, d)
+	s.err = s.hook()
+	return e, err
+}
+
+func (s *afterApply) Items(ctx context.Context) ([]inventory.Item, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.Store.Items(ctx)
+}
+
+// Once a change is saved it's a success, whatever happens next: reporting a
+// failure would invite repeating it.
+func TestService_SavedChangeIsNotAFailure(t *testing.T) {
+	t.Run("caller leaves", func(t *testing.T) {
+		s := setup(t)
+		_, err := s.Set(ctx, "onion", 1)
+		must(t, err)
+		ctx, cancel := context.WithCancel(ctx)
+		s.Store = &afterApply{Store: s.Store, hook: func() error { cancel(); return nil }}
+		r, err := s.Made(ctx, "beef", nil)
+		if err != nil || r.Entry.ID == 0 || len(r.BelowZero) != 1 {
+			t.Errorf("Made = %+v, %v", r, err)
+		}
+	})
+	t.Run("read fails", func(t *testing.T) {
+		s := setup(t)
+		s.Store = &afterApply{Store: s.Store, hook: func() error { return errors.New("disk I/O error") }}
+		r, err := s.Made(ctx, "beef", nil)
+		want := "saved, but couldn't check what's left: disk I/O error"
+		if err != nil || r.Entry.ID == 0 || len(r.Warnings) == 0 || r.Warnings[0] != want {
+			t.Errorf("Made = %+v, %v", r, err)
+		}
+	})
+}

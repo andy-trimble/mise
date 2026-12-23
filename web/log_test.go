@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/andy-trimble/mise/inventory"
 )
 
 // events returns the log lines written since the last call, parsed.
@@ -304,5 +306,28 @@ func TestLog_NoCookies(t *testing.T) {
 	a.get("/")
 	if strings.Contains(a.logs.String(), value) {
 		t.Error("cookie value is in the log")
+	}
+}
+
+// leaveAfterApply cancels the request the moment its change is saved.
+type leaveAfterApply struct {
+	inventory.Store
+	leave context.CancelFunc
+}
+
+func (s leaveAfterApply) Apply(ctx context.Context, k inventory.EntryKind, desc string, d []inventory.Qty) (inventory.LogEntry, error) {
+	defer s.leave()
+	return s.Store.Apply(ctx, k, desc, d)
+}
+
+func TestLog_SavedAfterClientLeft(t *testing.T) {
+	a := newApp(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	a.svc.Store = leaveAfterApply{a.svc.Store, cancel}
+	r := httptest.NewRequest("POST", "/cooked", strings.NewReader("recipe=risotto")).WithContext(ctx)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	a.do(r)
+	if e := one(t, a.events(), "inventory changed"); e["description"] != "cooked risotto" {
+		t.Errorf("change: %v", e)
 	}
 }
